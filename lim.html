@@ -62,6 +62,13 @@ button:disabled{opacity:.35;cursor:default}
 .stato{font-size:14px;color:var(--ink2)}
 .nascosto{display:none!important}
 .aiuto{font-size:13px;color:var(--ink2)}
+.barra{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:-6px 0 14px}
+.barra button,.barra select{padding:.4em .8em;font-size:15px;border-radius:10px}
+.barra select{font:inherit;font-size:15px;font-weight:600;border:2px solid var(--ink);background:var(--bianco);max-width:340px}
+.barra .on{background:var(--terra)}
+.vsq{flex:1;display:grid;grid-template-columns:repeat(4,1fr);gap:16px;min-height:0}
+.vsq .team{justify-content:flex-start}
+.vsq .team .membri{max-height:none;font-size:22px;line-height:1.5;overflow:auto}
 </style>
 </head>
 <body>
@@ -72,6 +79,17 @@ button:disabled{opacity:.35;cursor:default}
       <span class="pill" id="contatore"></span>
       <span class="pill" id="giocatori">0 giocatori</span>
     </div>
+    <div class="barra" id="barra">
+      <button class="sec" id="bPrev" title="Domanda precedente">◀</button>
+      <select id="vai" title="Vai alla domanda"></select>
+      <button class="sec" id="bNext" title="Domanda successiva">▶</button>
+      <button id="bRivela">Mostra la risposta</button>
+      <span style="flex:1"></span>
+      <button class="sec" id="tGioco">Gioco</button>
+      <button class="sec" id="tClass">Classifica</button>
+      <button class="sec" id="tSquadre">Squadre</button>
+      <button class="sec" id="tQR">QR</button>
+    </div>
 
     <section class="lobby" id="vLobby">
       <div class="qr"><div id="qr">Collegamento in corso…</div><div class="url" id="url"></div></div>
@@ -79,7 +97,7 @@ button:disabled{opacity:.35;cursor:default}
         <h2>Inquadrate il QR con il telefono</h2>
         <p>Scrivete un nickname (non serve il nome vero) e scegliete la vostra squadra.</p>
         <p>Sul telefono scegliete A, B, C o D e poi premete il buzzer: vale la risposta di chi preme per primo.</p>
-        <div class="ctrl" style="margin-top:22px"><button id="bInizia">Inizia il gioco</button></div>
+        <div class="ctrl" style="margin-top:22px" id="ctrlLobby"><button id="bInizia">Inizia il gioco</button></div>
       </div>
     </section>
 
@@ -94,8 +112,10 @@ button:disabled{opacity:.35;cursor:default}
       </div>
     </section>
 
+    <section class="vsq nascosto" id="vSquadre"></section>
+
     <section class="fine nascosto" id="vFine">
-      <h2>Classifica finale</h2>
+      <h2 id="titFine">Classifica finale</h2>
       <div class="classifica" id="classifica"></div>
       <div class="ctrl"><button class="sec" id="bRiprendi">Torna alle domande</button></div>
     </section>
@@ -132,6 +152,7 @@ const S = {
   scadenza: 0,          // ms epoch della fine del timer
   restoBuzzer: 0        // ms rimasti al buzzer quando si è bloccato
 };
+let vista = null;     // solo LIM: null | "classifica" | "squadre" | "qr" (il gioco sotto non si ferma)
 const giocatori = new Map(); // pid -> {nick, team, conn}
 
 // ---------- suoni (nessun file: WebAudio) ----------
@@ -254,9 +275,19 @@ function disegna(){
   $("titolo").textContent = CFG.titolo;
   $("giocatori").textContent = giocatori.size + (giocatori.size === 1 ? " giocatore" : " giocatori");
   $("contatore").textContent = S.fase === "lobby" ? "In attesa" : (S.fase === "fine" ? "Fine" : "Domanda " + (S.qi + 1) + " di " + CFG.domande.length);
-  $("vLobby").classList.toggle("nascosto", S.fase !== "lobby");
-  $("vDomanda").classList.toggle("nascosto", S.fase === "lobby" || S.fase === "fine");
-  $("vFine").classList.toggle("nascosto", S.fase !== "fine");
+  const vedi = vista || (S.fase === "lobby" ? "qr" : S.fase === "fine" ? "classifica" : "gioco");
+  $("vLobby").classList.toggle("nascosto", vedi !== "qr");
+  $("ctrlLobby").classList.toggle("nascosto", S.fase !== "lobby");
+  $("vDomanda").classList.toggle("nascosto", vedi !== "gioco");
+  $("vFine").classList.toggle("nascosto", vedi !== "classifica");
+  $("vSquadre").classList.toggle("nascosto", vedi !== "squadre");
+  $("titFine").textContent = S.fase === "fine" ? "Classifica finale" : "Classifica";
+  $("bRiprendi").textContent = vista ? "Torna al gioco" : "Torna alle domande";
+  [["tGioco","gioco"],["tClass","classifica"],["tSquadre","squadre"],["tQR","qr"]].forEach(([b, v]) => $(b).classList.toggle("on", vedi === v));
+  $("bRivela").disabled = !(S.fase === "pronta" || S.fase === "aperta");
+  const sel = $("vai"); if (!sel.options.length) CFG.domande.forEach((d, i) => sel.append(new Option((i + 1) + ". " + (d.testo.length > 42 ? d.testo.slice(0, 40) + "…" : d.testo), i)));
+  sel.value = S.fase === "lobby" ? "" : String(S.qi);
+  disegnaSquadre();
 
   // squadre
   const side = $("squadre"); side.textContent = "";
@@ -274,9 +305,10 @@ function disegna(){
     box.append(row, el("div", "membri", membri.length ? membri.join(" · ") : "nessuno"), adj);
     side.append(box);
   });
-  side.append(el("div", "aiuto", "Tasti: spazio = avanti · ← → = domanda precedente o successiva · ±5 per correggere i punti"));
+  side.append(el("div", "aiuto", "Tasti: spazio = avanti · ← → = domanda precedente o successiva · R = mostra la risposta · ±5 per correggere i punti"));
 
-  if (S.fase === "fine") { disegnaFine(); return; }
+  disegnaFine();
+  if (S.fase === "fine") return;
   if (S.fase === "lobby") return;
 
   const dom = CFG.domande[S.qi];
@@ -297,9 +329,10 @@ function disegna(){
   if (S.fase === "pronta") {
     msg.textContent = "Leggete la domanda…";
     btn("Apri il buzzer", () => apriBuzzer());
+    btn("Mostra la risposta", rivela, true);
   } else if (S.fase === "aperta") {
     msg.textContent = S.escluse.length ? "Buzzer aperto per le altre squadre!" : "Buzzer aperto: premete!";
-    btn("Chiudi senza risposta", () => { S.esito = "tempo"; S.fase = "esito"; disegna(); inviaTutti(); }, true);
+    btn("Chiudi e mostra la risposta", rivela, true);
   } else if (S.fase === "risposta") {
     msg.append("Ha premuto ", chip(S.buzz.team, S.buzz.nick), " · squadra " + SQUADRE[S.buzz.team].nome + ": sceglie dal telefono");
     btn("Giusta", () => { S.scelta = S.scelta ?? dom.giusta; valuta(true); });
@@ -307,6 +340,7 @@ function disegna(){
   } else if (S.fase === "esito") {
     if (S.esito === "giusta") msg.append(chip(S.buzz.team, S.buzz.nick), " risponde " + (S.scelta != null ? L[S.scelta] : "") + ": giusta! +" + CFG.punti_giusta + " alla squadra " + SQUADRE[S.buzz.team].nome);
     else if (S.esito === "sbagliata") msg.append(chip(S.buzz.team, S.buzz.nick), (S.scelta != null ? " risponde " + L[S.scelta] : " non risponde") + ": sbagliata. Tocca alle altre squadre…");
+    else if (S.esito === "rivelata") msg.textContent = "La risposta giusta è la " + L[dom.giusta] + ".";
     else if (S.esito === "fine-sbagliata") msg.textContent = "Nessuna risposta giusta. Era la " + L[dom.giusta] + ".";
     else msg.textContent = "Tempo scaduto. Era la " + L[dom.giusta] + ".";
     if (S.esito !== "sbagliata") {
@@ -316,6 +350,19 @@ function disegna(){
   }
   aggiornaTimer();
 }
+function rivela(){ if (S.fase !== "pronta" && S.fase !== "aperta") return; S.esito = "rivelata"; S.fase = "esito"; S.buzz = null; vista = null; bip(700, .2, "sine"); disegna(); inviaTutti(); }
+function vai(i){ vista = null; bip(1, .01); nuovaDomanda(Math.max(0, Math.min(CFG.domande.length - 1, i))); }
+function disegnaSquadre(){
+  const v = $("vSquadre"); v.textContent = "";
+  SQUADRE.forEach((sq, i) => {
+    const membri = [...giocatori.values()].filter(g => g.team === i);
+    const box = el("div", "team " + sq.cls);
+    const row = el("div", "row"); row.append(el("span", "nome", sq.nome), el("span", "punti", membri.length));
+    const lista = el("div", "membri"); membri.forEach(g => lista.append(el("div", null, g.nick + (g.conn ? "" : " (fuori)"))));
+    if (!membri.length) lista.textContent = "nessuno";
+    box.append(row, lista); v.append(box);
+  });
+}
 function disegnaFine(){
   const c = $("classifica"); c.textContent = "";
   SQUADRE.map((s, i) => ({s, i, p: S.punti[i]})).sort((a, b) => b.p - a.p).forEach((x, k) => {
@@ -324,15 +371,24 @@ function disegnaFine(){
 }
 
 $("bInizia").onclick = () => { bip(1, .01); nuovaDomanda(0); };
-$("bRiprendi").onclick = () => nuovaDomanda(Math.min(S.qi + 1, CFG.domande.length - 1));
+$("bRiprendi").onclick = () => { if (vista) { vista = null; disegna(); } else vai(S.qi + 1); };
+$("bPrev").onclick = () => vai(S.fase === "lobby" ? 0 : S.qi - 1);
+$("bNext").onclick = () => vai(S.fase === "lobby" ? 0 : S.qi + 1);
+$("vai").onchange = e => vai(parseInt(e.target.value, 10) || 0);
+$("bRivela").onclick = rivela;
+$("tGioco").onclick = () => { vista = null; if (S.fase === "fine") { vai(S.qi + 1); return; } disegna(); };
+$("tClass").onclick = () => { vista = "classifica"; disegna(); };
+$("tSquadre").onclick = () => { vista = "squadre"; disegna(); };
+$("tQR").onclick = () => { vista = S.fase === "lobby" ? null : "qr"; disegna(); };
 document.addEventListener("keydown", e => {
-  if (e.target.tagName === "INPUT") return;
+  if (e.target.tagName === "INPUT" || e.target.tagName === "SELECT") return;
   const k = e.key.toLowerCase();
   if (k === " ") { e.preventDefault(); const b = $("ctrl").querySelector("button:not(.sec)") || (S.fase === "lobby" ? $("bInizia") : null); if (b) b.click(); }
+  else if (k === "r") rivela();
   else if (k === "g" && S.fase === "risposta") valuta(true);
   else if (k === "s" && S.fase === "risposta") valuta(false);
-  else if (k === "arrowright" && S.fase !== "lobby") nuovaDomanda(Math.min(S.qi + 1, CFG.domande.length - 1));
-  else if (k === "arrowleft" && S.fase !== "lobby") nuovaDomanda(Math.max(S.qi - 1, 0));
+  else if (k === "arrowright" && S.fase !== "lobby") vai(S.qi + 1);
+  else if (k === "arrowleft" && S.fase !== "lobby") vai(S.qi - 1);
 });
 
 disegna();
