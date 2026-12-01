@@ -104,27 +104,41 @@ $("bEntra").onclick = () => {
 $("bCambia").onclick = () => { entrato = false; mostra(); };
 
 // ---------- rete ----------
+let tentativi = 0, timerConn = null;
+const CONSIGLIO = "Non riesco a collegarmi. Prova a passare ai dati mobili (o al Wi-Fi) e ricarica la pagina.";
 function collega(){
   if (!idLim) { $("info").textContent = "Manca il codice della LIM: inquadra di nuovo il QR."; return; }
   if (!peer || peer.destroyed) {
-    peer = new Peer(opzPeer());
-    peer.on("open", () => apri());
-    peer.on("disconnected", () => { setTimeout(() => { try { peer.reconnect(); } catch(e){} }, 1500); });
-    peer.on("error", err => {
-      $("info").textContent = err.type === "peer-unavailable" ? "La LIM non risponde: controlla che la pagina sia aperta." : "Connessione assente: riprovo…";
-      setTimeout(apri, 2500);
+    const pe = new Peer(opzPeer()); peer = pe;
+    pe.on("open", () => apri());
+    pe.on("disconnected", () => { setTimeout(() => { if (peer === pe && !pe.destroyed) { try { pe.reconnect(); } catch(e){} } }, 1500); });
+    pe.on("error", err => {
+      tentativi++;
+      $("info").textContent = err.type === "peer-unavailable" ? "La LIM non risponde: inquadra il QR che vedi ora sulla LIM." : (tentativi >= 3 ? CONSIGLIO : "Connessione assente: riprovo…");
+      setTimeout(collega, 2500);
     });
-  } else apri();
+  } else if (!peer.open) { try { peer.reconnect(); } catch(e){} }
+  else apri();
 }
 function apri(){
   if (!peer || !peer.open) return;
   if (conn && conn.open) { conn.send({t: "join", pid, nick, team}); return; }
-  conn = peer.connect(idLim, {reliable: true});
-  conn.on("open", () => { conn.send({t: "join", pid, nick, team}); $("info").textContent = "Collegato! Aspetta la prima domanda."; });
-  conn.on("data", d => { if (d && d.t === "stato") { st = d; st.ricevuto = Date.now(); disegna(); } });
-  conn.on("close", () => { $("info").textContent = "Collegamento perso: riprovo…"; setTimeout(apri, 1500); });
+  if (conn) { const v = conn; conn = null; try { v.close(); } catch(e){} }
+  clearTimeout(timerConn);
+  const c = peer.connect(idLim, {reliable: true}); conn = c;
+  timerConn = setTimeout(() => {
+    if (conn !== c || c.open) return;
+    tentativi++;
+    $("info").textContent = tentativi >= 2 ? CONSIGLIO : "Collegamento lento: riprovo…";
+    conn = null; try { c.close(); } catch(e){}
+    apri();
+  }, 8000);
+  c.on("open", () => { if (conn !== c) return; clearTimeout(timerConn); tentativi = 0; c.send({t: "join", pid, nick, team}); $("info").textContent = "Collegato! Aspetta la prima domanda."; });
+  c.on("data", d => { if (conn === c && d && d.t === "stato") { st = d; st.ricevuto = Date.now(); disegna(); } });
+  c.on("close", () => { if (conn !== c) return; conn = null; $("info").textContent = "Collegamento perso: riprovo…"; setTimeout(apri, 1500); });
+  c.on("error", () => {});
 }
-document.addEventListener("visibilitychange", () => { if (!document.hidden && entrato && (!conn || !conn.open)) collega(); });
+document.addEventListener("visibilitychange", () => { if (!document.hidden && entrato && (!conn || !conn.open)) { conn = null; collega(); } });
 
 function vibra(ms){ try { navigator.vibrate && navigator.vibrate(ms); } catch(e){} }
 
