@@ -1,0 +1,342 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Trivia · LIM</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,800&family=Public+Sans:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+:root{--crema:#E8E4D9;--ink:#2A2622;--ink2:#5E5750;--terra:#C8713A;--velo:#F6E8DA;--bianco:#FFFDF9;
+--t0:#C8713A;--t1:#2F6B5E;--t2:#D9A02B;--t3:#3B5B8C;--ok:#2F7D4F;--ko:#B23A2E}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%}
+body{background:var(--crema);color:var(--ink);font-family:"Public Sans",system-ui,sans-serif;overflow:hidden}
+h1,h2,h3,.big{font-family:"Bricolage Grotesque","Public Sans",sans-serif;letter-spacing:-.02em}
+button{font:inherit;cursor:pointer;border:0;border-radius:12px;padding:.6em 1.1em;font-weight:700;background:var(--ink);color:#fff}
+button.sec{background:var(--bianco);color:var(--ink);box-shadow:inset 0 0 0 2px var(--ink)}
+button:disabled{opacity:.35;cursor:default}
+.app{display:grid;grid-template-columns:1fr 360px;height:100vh;gap:24px;padding:24px}
+.main{display:flex;flex-direction:column;min-width:0}
+.side{display:flex;flex-direction:column;gap:12px;min-height:0}
+.top{display:flex;align-items:center;gap:16px;margin-bottom:16px}
+.top h1{font-size:28px;flex:1}
+.pill{background:var(--bianco);border-radius:999px;padding:.35em .9em;font-weight:700;color:var(--ink2)}
+.team{border-radius:16px;padding:14px 16px;color:#fff;display:flex;flex-direction:column;gap:6px;min-height:0;transition:transform .2s,box-shadow .2s}
+.team .row{display:flex;align-items:baseline;gap:8px}
+.team .nome{font-family:"Bricolage Grotesque",sans-serif;font-size:24px;font-weight:800;flex:1}
+.team .punti{font-family:"Bricolage Grotesque",sans-serif;font-size:44px;font-weight:800;line-height:1}
+.team .membri{font-size:15px;opacity:.92;line-height:1.35;overflow:hidden;max-height:4.2em}
+.team .adj{display:flex;gap:6px}
+.team .adj button{background:rgba(255,255,255,.22);padding:.15em .6em;font-size:16px}
+.team.esclusa{opacity:.38}
+.team.turno{transform:scale(1.03);box-shadow:0 0 0 5px var(--ink)}
+.t0{background:var(--t0)}.t1{background:var(--t1)}.t2{background:var(--t2);color:var(--ink)}.t3{background:var(--t3)}
+.t2 .adj button{background:rgba(0,0,0,.12)}
+/* lobby */
+.lobby{display:flex;gap:40px;align-items:center;flex:1}
+.qr{background:#fff;padding:22px;border-radius:24px;text-align:center}
+.qr #qr svg,.qr #qr img{width:min(46vh,420px);height:auto;display:block}
+.qr .url{font-size:15px;color:var(--ink2);margin-top:10px;word-break:break-all;max-width:420px}
+.lobby .istr h2{font-size:56px;line-height:1.02;margin-bottom:18px}
+.lobby .istr p{font-size:24px;line-height:1.4;color:var(--ink2);margin-bottom:10px}
+/* domanda */
+.q{flex:1;display:flex;flex-direction:column;min-height:0}
+.q .testo{font-family:"Bricolage Grotesque",sans-serif;font-weight:800;font-size:clamp(30px,4.2vw,58px);line-height:1.08;margin:8px 0 22px}
+.opz{display:grid;grid-template-columns:1fr 1fr;grid-auto-rows:minmax(120px,auto);gap:16px;margin-bottom:20px}
+.opz div{background:var(--bianco);border-radius:18px;padding:18px 22px;font-size:clamp(20px,2.2vw,32px);font-weight:600;display:flex;gap:16px;align-items:center;min-height:96px;transition:background .2s,color .2s}
+.opz b{font-family:"Bricolage Grotesque",sans-serif;font-size:1.3em;width:1.4em;height:1.4em;border-radius:50%;background:var(--ink);color:#fff;display:grid;place-items:center;flex:none}
+.opz .scelta{box-shadow:inset 0 0 0 5px var(--ink)}
+.opz .giusta{background:var(--ok);color:#fff}
+.opz .sbagliata{background:var(--ko);color:#fff}
+.banner{margin-top:auto;display:flex;align-items:center;gap:20px;background:var(--bianco);border-radius:20px;padding:16px 22px;min-height:96px}
+.banner .msg{flex:1;font-size:clamp(20px,2.2vw,34px);font-weight:700}
+.timer{font-family:"Bricolage Grotesque",sans-serif;font-weight:800;font-size:48px;min-width:2.2em;text-align:center}
+.timer.poco{color:var(--ko)}
+.ctrl{display:flex;flex-wrap:wrap;gap:8px}
+.chip{display:inline-block;padding:.1em .55em;border-radius:10px;color:#fff;font-weight:800}
+.fine{flex:1;display:flex;flex-direction:column;justify-content:center;gap:16px}
+.fine h2{font-size:64px}
+.classifica div{font-size:34px;font-weight:700;padding:10px 18px;border-radius:14px;color:#fff;margin-bottom:10px;display:flex}
+.classifica div span{margin-left:auto}
+.stato{font-size:14px;color:var(--ink2)}
+.nascosto{display:none!important}
+.aiuto{font-size:13px;color:var(--ink2)}
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="main">
+    <div class="top">
+      <h1 id="titolo">Trivia</h1>
+      <span class="pill" id="contatore"></span>
+      <span class="pill" id="giocatori">0 giocatori</span>
+    </div>
+
+    <section class="lobby" id="vLobby">
+      <div class="qr"><div id="qr">Collegamento in corso…</div><div class="url" id="url"></div></div>
+      <div class="istr">
+        <h2>Inquadrate il QR con il telefono</h2>
+        <p>Scrivete un nickname (non serve il nome vero) e scegliete la vostra squadra.</p>
+        <p>Sul telefono scegliete A, B, C o D e poi premete il buzzer: vale la risposta di chi preme per primo.</p>
+        <div class="ctrl" style="margin-top:22px"><button id="bInizia">Inizia il gioco</button></div>
+      </div>
+    </section>
+
+    <section class="q nascosto" id="vDomanda">
+      <div class="pill" id="lezione" style="align-self:flex-start"></div>
+      <div class="testo" id="testo"></div>
+      <div class="opz" id="opz"></div>
+      <div class="banner">
+        <div class="timer" id="timer"></div>
+        <div class="msg" id="msg"></div>
+        <div class="ctrl" id="ctrl"></div>
+      </div>
+    </section>
+
+    <section class="fine nascosto" id="vFine">
+      <h2>Classifica finale</h2>
+      <div class="classifica" id="classifica"></div>
+      <div class="ctrl"><button class="sec" id="bRiprendi">Torna alle domande</button></div>
+    </section>
+  </div>
+
+  <aside class="side" id="squadre"></aside>
+</div>
+
+<script src="vendor/qrcode.js"></script>
+<script src="vendor/peerjs.min.js"></script>
+<script src="domande.js"></script>
+<script>
+"use strict";
+const CFG = window.TRIVIA;
+const SQUADRE = [
+  {nome:"Rossa", cls:"t0", colore:"#C8713A"},
+  {nome:"Verde", cls:"t1", colore:"#2F6B5E"},
+  {nome:"Gialla", cls:"t2", colore:"#D9A02B"},
+  {nome:"Blu", cls:"t3", colore:"#3B5B8C"}
+];
+const L = "ABCD";
+const $ = id => document.getElementById(id);
+const el = (tag, cls, txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; };
+
+// ---------- stato del gioco (tutto qui, la pagina si disegna da questo) ----------
+const S = {
+  fase: "lobby",        // lobby | pronta | aperta | risposta | esito | fine
+  qi: 0,
+  punti: [0,0,0,0],
+  escluse: [],          // squadre che hanno già sbagliato su questa domanda
+  buzz: null,           // {pid, nick, team}
+  scelta: null,         // indice scelto
+  esito: null,          // "giusta" | "sbagliata" | "tempo"
+  scadenza: 0,          // ms epoch della fine del timer
+  restoBuzzer: 0        // ms rimasti al buzzer quando si è bloccato
+};
+const giocatori = new Map(); // pid -> {nick, team, conn}
+
+// ---------- suoni (nessun file: WebAudio) ----------
+let ac;
+function bip(f, d, tipo){ try{ ac = ac || new AudioContext(); const o = ac.createOscillator(), g = ac.createGain();
+  o.type = tipo || "square"; o.frequency.value = f; g.gain.value = .12; o.connect(g); g.connect(ac.destination);
+  o.start(); g.gain.exponentialRampToValueAtTime(.0001, ac.currentTime + d); o.stop(ac.currentTime + d); }catch(e){} }
+
+// ---------- rete (PeerJS: la LIM è il "server", i telefoni si collegano) ----------
+function codice(){ const c = "abcdefghjkmnpqrstuvwxyz23456789"; let s = ""; for (let i=0;i<6;i++) s += c[Math.floor(Math.random()*c.length)]; return s; }
+let idLim; try { idLim = localStorage.getItem("fovTriviaId"); } catch(e) {}
+if (!idLim) { idLim = "fov-trivia-" + codice(); try { localStorage.setItem("fovTriviaId", idLim); } catch(e) {} }
+let peer;
+// solo per le prove: ?srv=host:porta usa un server PeerJS diverso da quello pubblico
+const SRV = new URLSearchParams(location.search).get("srv");
+function opzPeer(){ if (!SRV) return {}; const [host, port] = SRV.split(":"); return {host, port: +port || 9000, path: "/", secure: false}; }
+function avviaPeer(){
+  peer = new Peer(idLim, opzPeer());
+  peer.on("open", id => { mostraQR(id); });
+  peer.on("connection", conn => {
+    conn.on("data", d => ricevi(conn, d));
+    conn.on("close", () => { for (const [pid, g] of giocatori) if (g.conn === conn) { g.conn = null; } disegna(); });
+  });
+  peer.on("disconnected", () => { setTimeout(() => { try { peer.reconnect(); } catch(e){} }, 1500); });
+  peer.on("error", err => {
+    if (err.type === "unavailable-id") { idLim = "fov-trivia-" + codice(); try { localStorage.setItem("fovTriviaId", idLim); } catch(e) {} peer.destroy(); avviaPeer(); return; }
+    if (err.type === "network" || err.type === "server-error" || err.type === "socket-error") { $("qr").textContent = "Connessione assente: controlla internet e ricarica la pagina."; }
+  });
+}
+function urlGioco(id){ const u = new URL("gioca.html", location.href); u.search = "?p=" + encodeURIComponent(id) + (SRV ? "&srv=" + encodeURIComponent(SRV) : ""); return u.href; }
+function mostraQR(id){
+  const href = urlGioco(id);
+  const q = qrcode(0, "M"); q.addData(href); q.make();
+  $("qr").innerHTML = q.createSvgTag({cellSize: 8, margin: 2, scalable: true});
+  $("url").textContent = href;
+}
+
+function ricevi(conn, d){
+  if (!d || typeof d !== "object") return;
+  if (d.t === "join") {
+    const nick = String(d.nick || "").trim().slice(0, 20) || "Senza nome";
+    const team = Math.max(0, Math.min(3, parseInt(d.team, 10) || 0));
+    const pid = String(d.pid || "").slice(0, 40); if (!pid) return;
+    giocatori.set(pid, {nick, team, conn});
+    conn.pid = pid;
+    bip(660, .08, "sine");
+    disegna(); invia(pid);
+    return;
+  }
+  const pid = conn.pid, g = pid && giocatori.get(pid); if (!g) return;
+  // il telefono manda il buzz insieme alla lettera scelta prima: chi arriva primo risponde per la squadra
+  if (d.t === "buzz" && S.fase === "aperta" && !S.escluse.includes(g.team)) {
+    const c = parseInt(d.c, 10); const dom = CFG.domande[S.qi];
+    if (!(c >= 0 && c < dom.risposte.length)) return;
+    S.buzz = {pid, nick: g.nick, team: g.team};
+    S.restoBuzzer = Math.max(0, S.scadenza - Date.now());
+    S.scelta = c; bip(880, .2);
+    valuta(c === dom.giusta);
+  }
+}
+function statoPer(pid){
+  const g = giocatori.get(pid); const dom = CFG.domande[S.qi];
+  return { t: "stato", fase: S.fase, team: g ? g.team : null, nick: g ? g.nick : "",
+    n: S.qi + 1, tot: CFG.domande.length, nOpz: dom ? dom.risposte.length : 4,
+    escluso: g ? S.escluse.includes(g.team) : false,
+    buzz: S.buzz ? {nick: S.buzz.nick, team: S.buzz.team, io: S.buzz.pid === pid} : null,
+    scelta: S.scelta, esito: S.esito, giusta: (S.fase === "esito" && dom) ? dom.giusta : null,
+    resto: Math.max(0, S.scadenza - Date.now()), punti: S.punti };
+}
+function invia(pid){ const g = giocatori.get(pid); if (g && g.conn && g.conn.open) { try { g.conn.send(statoPer(pid)); } catch(e){} } }
+function inviaTutti(){ for (const pid of giocatori.keys()) invia(pid); }
+
+// ---------- regole ----------
+function nuovaDomanda(i){
+  S.qi = i; S.fase = "pronta"; S.escluse = []; S.buzz = null; S.scelta = null; S.esito = null; S.scadenza = 0;
+  disegna(); inviaTutti();
+}
+function apriBuzzer(ms){
+  S.fase = "aperta"; S.buzz = null; S.scelta = null;
+  S.scadenza = Date.now() + (ms || CFG.secondi_buzzer * 1000);
+  bip(520, .12, "sine"); disegna(); inviaTutti();
+}
+function valuta(ok){
+  const t = S.buzz ? S.buzz.team : null;
+  if (ok) {
+    if (t != null) S.punti[t] += CFG.punti_giusta;
+    S.esito = "giusta"; S.fase = "esito"; bip(1046, .35, "sine");
+  } else {
+    if (t != null) { S.punti[t] += CFG.punti_sbagliata; if (!S.escluse.includes(t)) S.escluse.push(t); }
+    S.esito = "sbagliata"; bip(180, .4);
+    const altre = [0,1,2,3].filter(x => !S.escluse.includes(x) && [...giocatori.values()].some(g => g.team === x));
+    if (altre.length && S.restoBuzzer > 1500) {   // le altre squadre possono ancora prenotarsi
+      S.fase = "esito"; disegna(); inviaTutti();
+      setTimeout(() => { if (S.fase === "esito" && S.esito === "sbagliata") apriBuzzer(S.restoBuzzer); }, 2200);
+      return;
+    }
+    S.fase = "esito"; S.esito = "fine-sbagliata";
+  }
+  disegna(); inviaTutti();
+}
+function tick(){
+  if ((S.fase === "aperta" || S.fase === "risposta") && Date.now() >= S.scadenza) {
+    if (S.fase === "aperta") { S.esito = "tempo"; S.fase = "esito"; S.buzz = null; bip(240, .3); disegna(); inviaTutti(); }
+    else { S.scelta = null; valuta(false); }
+  }
+  aggiornaTimer();
+}
+setInterval(tick, 200);
+
+// ---------- disegno ----------
+function aggiornaTimer(){
+  const tEl = $("timer");
+  if (S.fase === "aperta" || S.fase === "risposta") {
+    const s = Math.ceil(Math.max(0, S.scadenza - Date.now()) / 1000);
+    tEl.textContent = s; tEl.classList.toggle("poco", s <= 5);
+  } else { tEl.textContent = ""; }
+}
+function chip(team, testo){ const c = el("span", "chip " + SQUADRE[team].cls, testo); return c; }
+function disegna(){
+  $("titolo").textContent = CFG.titolo;
+  $("giocatori").textContent = giocatori.size + (giocatori.size === 1 ? " giocatore" : " giocatori");
+  $("contatore").textContent = S.fase === "lobby" ? "In attesa" : (S.fase === "fine" ? "Fine" : "Domanda " + (S.qi + 1) + " di " + CFG.domande.length);
+  $("vLobby").classList.toggle("nascosto", S.fase !== "lobby");
+  $("vDomanda").classList.toggle("nascosto", S.fase === "lobby" || S.fase === "fine");
+  $("vFine").classList.toggle("nascosto", S.fase !== "fine");
+
+  // squadre
+  const side = $("squadre"); side.textContent = "";
+  SQUADRE.forEach((sq, i) => {
+    const box = el("div", "team " + sq.cls);
+    if (S.escluse.includes(i) && S.fase !== "lobby") box.classList.add("esclusa");
+    if (S.buzz && S.buzz.team === i && (S.fase === "risposta" || S.fase === "esito")) box.classList.add("turno");
+    const row = el("div", "row"); row.append(el("span", "nome", sq.nome), el("span", "punti", S.punti[i]));
+    const membri = [...giocatori.values()].filter(g => g.team === i).map(g => g.nick + (g.conn ? "" : " (fuori)"));
+    const adj = el("div", "adj");
+    const meno = el("button", null, "−5"), piu = el("button", null, "+5");
+    meno.onclick = () => { S.punti[i] -= 5; disegna(); inviaTutti(); };
+    piu.onclick = () => { S.punti[i] += 5; disegna(); inviaTutti(); };
+    adj.append(meno, piu);
+    box.append(row, el("div", "membri", membri.length ? membri.join(" · ") : "nessuno"), adj);
+    side.append(box);
+  });
+  side.append(el("div", "aiuto", "Tasti: spazio = avanti · ← → = domanda precedente o successiva · ±5 per correggere i punti"));
+
+  if (S.fase === "fine") { disegnaFine(); return; }
+  if (S.fase === "lobby") return;
+
+  const dom = CFG.domande[S.qi];
+  $("lezione").textContent = dom.lezione ? "Lezione " + dom.lezione : "Domanda";
+  $("testo").textContent = dom.testo;
+  const opz = $("opz"); opz.textContent = "";
+  dom.risposte.forEach((r, i) => {
+    const d = el("div"); d.append(el("b", null, L[i]), el("span", null, r));
+    if (S.scelta === i) d.classList.add("scelta");
+    if (S.fase === "esito" && S.esito !== "sbagliata") { if (i === dom.giusta) d.classList.add("giusta"); else if (i === S.scelta) d.classList.add("sbagliata"); }
+    else if (S.fase === "esito" && S.esito === "sbagliata" && i === S.scelta) d.classList.add("sbagliata");
+    opz.append(d);
+  });
+
+  const msg = $("msg"); msg.textContent = "";
+  const ctrl = $("ctrl"); ctrl.textContent = "";
+  const btn = (t, f, sec) => { const b = el("button", sec ? "sec" : null, t); b.onclick = f; ctrl.append(b); return b; };
+  if (S.fase === "pronta") {
+    msg.textContent = "Leggete la domanda…";
+    btn("Apri il buzzer", () => apriBuzzer());
+  } else if (S.fase === "aperta") {
+    msg.textContent = S.escluse.length ? "Buzzer aperto per le altre squadre!" : "Buzzer aperto: premete!";
+    btn("Chiudi senza risposta", () => { S.esito = "tempo"; S.fase = "esito"; disegna(); inviaTutti(); }, true);
+  } else if (S.fase === "risposta") {
+    msg.append("Ha premuto ", chip(S.buzz.team, S.buzz.nick), " · squadra " + SQUADRE[S.buzz.team].nome + ": sceglie dal telefono");
+    btn("Giusta", () => { S.scelta = S.scelta ?? dom.giusta; valuta(true); });
+    btn("Sbagliata", () => valuta(false), true);
+  } else if (S.fase === "esito") {
+    if (S.esito === "giusta") msg.append(chip(S.buzz.team, S.buzz.nick), " risponde " + (S.scelta != null ? L[S.scelta] : "") + ": giusta! +" + CFG.punti_giusta + " alla squadra " + SQUADRE[S.buzz.team].nome);
+    else if (S.esito === "sbagliata") msg.append(chip(S.buzz.team, S.buzz.nick), (S.scelta != null ? " risponde " + L[S.scelta] : " non risponde") + ": sbagliata. Tocca alle altre squadre…");
+    else if (S.esito === "fine-sbagliata") msg.textContent = "Nessuna risposta giusta. Era la " + L[dom.giusta] + ".";
+    else msg.textContent = "Tempo scaduto. Era la " + L[dom.giusta] + ".";
+    if (S.esito !== "sbagliata") {
+      if (S.qi + 1 < CFG.domande.length) btn("Domanda successiva", () => nuovaDomanda(S.qi + 1));
+      btn("Classifica", () => { S.fase = "fine"; disegna(); inviaTutti(); }, S.qi + 1 < CFG.domande.length);
+    }
+  }
+  aggiornaTimer();
+}
+function disegnaFine(){
+  const c = $("classifica"); c.textContent = "";
+  SQUADRE.map((s, i) => ({s, i, p: S.punti[i]})).sort((a, b) => b.p - a.p).forEach((x, k) => {
+    const d = el("div", x.s.cls); d.append((k + 1) + ". Squadra " + x.s.nome, el("span", null, x.p + " punti")); c.append(d);
+  });
+}
+
+$("bInizia").onclick = () => { bip(1, .01); nuovaDomanda(0); };
+$("bRiprendi").onclick = () => nuovaDomanda(Math.min(S.qi + 1, CFG.domande.length - 1));
+document.addEventListener("keydown", e => {
+  if (e.target.tagName === "INPUT") return;
+  const k = e.key.toLowerCase();
+  if (k === " ") { e.preventDefault(); const b = $("ctrl").querySelector("button:not(.sec)") || (S.fase === "lobby" ? $("bInizia") : null); if (b) b.click(); }
+  else if (k === "g" && S.fase === "risposta") valuta(true);
+  else if (k === "s" && S.fase === "risposta") valuta(false);
+  else if (k === "arrowright" && S.fase !== "lobby") nuovaDomanda(Math.min(S.qi + 1, CFG.domande.length - 1));
+  else if (k === "arrowleft" && S.fase !== "lobby") nuovaDomanda(Math.max(S.qi - 1, 0));
+});
+
+disegna();
+avviaPeer();
+</script>
+</body>
+</html>

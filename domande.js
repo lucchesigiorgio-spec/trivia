@@ -1,0 +1,50 @@
+// Domande del trivia di ripasso (lezioni 1-5). "giusta" è l'indice della risposta corretta: 0 = A, 1 = B, 2 = C, 3 = D.
+// Per cambiare una domanda basta modificare il testo qui sotto e ricaricare la pagina della LIM.
+window.TRIVIA = {
+  titolo: "Trivia di ripasso · lezioni 1-5",
+  secondi_buzzer: 20,      // tempo per premere il buzzer
+  punti_giusta: 10,
+  punti_sbagliata: 0,      // es. -5 per togliere punti a chi sbaglia
+  domande: [
+    { lezione: 1, testo: "Quanto tempo deve bastare per capire un buon avviso?",
+      risposte: ["Un minuto", "Cinque secondi", "Trenta secondi", "Il tempo di leggerlo tutto"], giusta: 1 },
+    { lezione: 1, testo: "In un avviso, che cosa va messo per primo?",
+      risposte: ["Il logo della scuola", "La data di oggi", "L'informazione principale", "Il numero di protocollo"], giusta: 2 },
+    { lezione: 1, testo: "Quante informazioni per blocco in un buon avviso?",
+      risposte: ["Una", "Due", "Tre", "Tutte quelle che servono"], giusta: 0 },
+    { lezione: 1, testo: "Icona e testo in un cartello devono…",
+      risposte: ["Dire esattamente la stessa cosa", "Aiutarsi, senza ripetersi", "Essere dello stesso colore", "Stare in due cartelli diversi"], giusta: 1 },
+    { lezione: 2, testo: "«Quindi lei mi chiede…» è un esempio di…",
+      risposte: ["Domanda chiusa", "Riformulazione", "Rimando", "Interruzione"], giusta: 1 },
+    { lezione: 2, testo: "Con un utente arrabbiato, il tono di voce va…",
+      risposte: ["Alzato, per farsi sentire", "Abbassato e rallentato", "Tenuto uguale al suo", "Lasciato al collega"], giusta: 1 },
+    { lezione: 2, testo: "Parole, voce e corpo dicono cose diverse: a che cosa crede di più chi ascolta?",
+      risposte: ["Alle parole", "Al modulo che gli diamo", "Al corpo e al tono", "A nessuno dei tre"], giusta: 2 },
+    { lezione: 2, testo: "Con chi non parla bene l'italiano, che cosa aiuta di più?",
+      risposte: ["Parlare più forte", "Usare le sigle ufficiali", "Frasi brevi, mostrare e scrivere", "Rimandarlo a un altro giorno"], giusta: 2 },
+    { lezione: 3, testo: "Una richiesta con scadenza vicina, ma senza effetti se non si fa, è…",
+      risposte: ["Urgente e importante", "Urgente ma non importante", "Importante ma non urgente", "Né urgente né importante"], giusta: 1 },
+    { lezione: 3, testo: "Sulla board Kanban il lavoro scorre…",
+      risposte: ["Dall'alto verso il basso", "Da destra verso sinistra", "Da sinistra verso destra", "In cerchio"], giusta: 2 },
+    { lezione: 3, testo: "Il limite sulla colonna «In corso» serve a…",
+      risposte: ["Iniziare più cose insieme", "Finire prima di iniziare altro", "Nascondere i compiti", "Contare le ore lavorate"], giusta: 1 },
+    { lezione: 3, testo: "Regola dei 2 minuti: se una richiesta ne chiede meno di due…",
+      risposte: ["Si fa subito", "Si rimanda a domani", "Si delega sempre", "Si scrive sulla board"], giusta: 0 },
+    { lezione: 3, testo: "«La rana» delle 6 cose di domani è…",
+      risposte: ["La cosa più facile", "La cosa più pesante, da fare per prima", "Una pausa di 5 minuti", "Un compito da delegare"], giusta: 1 },
+    { lezione: 4, testo: "Che cosa serve per analizzare un problema?",
+      risposte: ["Trovare il colpevole", "Distinguere sintomo e causa", "Saltare subito alla soluzione", "Aspettare che passi"], giusta: 1 },
+    { lezione: 4, testo: "Il diagramma di Ishikawa è chiamato anche…",
+      risposte: ["Lisca di pesce", "Torta delle cause", "Albero delle decisioni", "Scala dei problemi"], giusta: 0 },
+    { lezione: 4, testo: "Con i 5 Perché ci si ferma quando…",
+      risposte: ["Si è chiesto cinque volte, sempre", "Si trova un colpevole", "Si arriva a una causa su cui si può agire", "Il gruppo è stanco"], giusta: 2 },
+    { lezione: 4, testo: "Un problema ben formulato dice che cosa, dove, quando e…",
+      risposte: ["Chi ha sbagliato", "Quanto spesso", "Quanto costa", "Chi lo risolve"], giusta: 1 },
+    { lezione: 5, testo: "«Non risponde mai al telefono» è…",
+      risposte: ["Un fatto", "Un'interpretazione", "Un bisogno", "Una soluzione"], giusta: 1 },
+    { lezione: 5, testo: "Un piano d'azione ha azione, chi, entro quando e…",
+      risposte: ["Indicatore", "Colpevole", "Budget", "Firma del dirigente"], giusta: 0 },
+    { lezione: 5, testo: "«Conflitto» vuol dire per forza litigio?",
+      risposte: ["Sì, sempre", "No: sono bisogni diversi da gestire", "Solo se si alza la voce", "Solo tra uffici diversi"], giusta: 1 }
+  ]
+};

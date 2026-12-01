@@ -1,0 +1,184 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<meta name="theme-color" content="#2A2622">
+<title>Trivia · Buzzer</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,800&family=Public+Sans:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+:root{--crema:#E8E4D9;--ink:#2A2622;--ink2:#5E5750;--bianco:#FFFDF9;--c:#2A2622;--ok:#2F7D4F;--ko:#B23A2E}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%}
+body{background:var(--crema);color:var(--ink);font-family:"Public Sans",system-ui,sans-serif;display:flex;flex-direction:column;padding:max(16px,env(safe-area-inset-top)) 16px max(16px,env(safe-area-inset-bottom));user-select:none;-webkit-user-select:none}
+h1,h2,.big{font-family:"Bricolage Grotesque","Public Sans",sans-serif;letter-spacing:-.02em}
+button{font:inherit;cursor:pointer;border:0}
+.nascosto{display:none!important}
+/* iscrizione */
+#vIscrizione{display:flex;flex-direction:column;gap:18px;max-width:480px;margin:0 auto;width:100%}
+#vIscrizione h1{font-size:34px;line-height:1.05;margin-top:8px}
+label{font-weight:700;font-size:15px}
+input{font:inherit;font-size:22px;padding:14px 16px;border-radius:14px;border:2px solid var(--ink);background:var(--bianco);width:100%;margin-top:6px;user-select:text;-webkit-user-select:text}
+.squadre{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:6px}
+.squadre button{padding:22px 10px;border-radius:16px;color:#fff;font-size:22px;font-weight:800;font-family:"Bricolage Grotesque",sans-serif;opacity:.55}
+.squadre button.sel{opacity:1;box-shadow:0 0 0 4px var(--ink)}
+.entra{background:var(--ink);color:#fff;font-size:22px;font-weight:700;padding:16px;border-radius:16px}
+.entra:disabled{opacity:.35}
+.nota{font-size:14px;color:var(--ink2);line-height:1.4}
+/* gioco */
+#vGioco{flex:1;display:flex;flex-direction:column;gap:14px;min-height:0}
+.testa{display:flex;align-items:center;gap:10px}
+.testa .chi{flex:1;font-weight:700;font-size:18px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.testa .sq{padding:.25em .7em;border-radius:999px;color:#fff;font-weight:800}
+.testa button{background:transparent;color:var(--ink2);text-decoration:underline;font-size:14px}
+.info{font-size:20px;font-weight:700;text-align:center;min-height:2.6em;display:flex;align-items:center;justify-content:center}
+.buzzer{flex:none;margin:auto;border-radius:50%;width:min(84vw,56vh);height:min(84vw,56vh);background:var(--c);color:#fff;font-family:"Bricolage Grotesque",sans-serif;font-size:min(14vw,64px);font-weight:800;box-shadow:0 14px 0 rgba(0,0,0,.28);transition:transform .06s,box-shadow .06s}
+.buzzer:active:not(:disabled){transform:translateY(10px);box-shadow:0 4px 0 rgba(0,0,0,.28)}
+.buzzer:disabled{opacity:.28}
+.abcd{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
+.abcd button{aspect-ratio:1;border-radius:18px;background:var(--bianco);color:var(--c);box-shadow:inset 0 0 0 4px var(--c);font-family:"Bricolage Grotesque",sans-serif;font-size:min(11vw,52px);font-weight:800}
+.abcd button.scelta{background:var(--c);color:var(--sc,#fff);transform:scale(1.06)}
+.abcd.chiuso button{opacity:.35}
+.punti{display:flex;gap:6px;justify-content:center}
+.punti span{padding:.2em .6em;border-radius:10px;color:#fff;font-weight:800;font-size:15px}
+.esito{flex:1;display:flex;align-items:center;justify-content:center;text-align:center;font-family:"Bricolage Grotesque",sans-serif;font-size:min(11vw,52px);font-weight:800;line-height:1.05;border-radius:28px;padding:20px}
+</style>
+</head>
+<body>
+
+<section id="vIscrizione">
+  <h1>Entra nel trivia</h1>
+  <div><label for="nick">Il tuo nickname</label><input id="nick" maxlength="20" autocomplete="off" placeholder="es. Ninja del protocollo"></div>
+  <div><label>La tua squadra</label><div class="squadre" id="squadre"></div></div>
+  <button class="entra" id="bEntra" disabled>Entra</button>
+  <p class="nota">Non serve un account. Usa un nickname, non il tuo nome vero: si vede sulla LIM. Alla fine del gioco non resta salvato niente.</p>
+</section>
+
+<section id="vGioco" class="nascosto">
+  <div class="testa"><span class="chi" id="chi"></span><span class="sq" id="sq"></span><button id="bCambia">cambia</button></div>
+  <div class="punti" id="punti"></div>
+  <div class="info" id="info">Collegamento alla LIM…</div>
+  <div class="abcd" id="abcd"></div>
+  <button class="buzzer" id="buzzer" disabled>BUZZ</button>
+  <div class="esito nascosto" id="esito"></div>
+</section>
+
+<script src="vendor/peerjs.min.js"></script>
+<script>
+"use strict";
+const SQUADRE = [
+  {nome:"Rossa", colore:"#C8713A"}, {nome:"Verde", colore:"#2F6B5E"},
+  {nome:"Gialla", colore:"#D9A02B"}, {nome:"Blu", colore:"#3B5B8C"}
+];
+const L = "ABCD";
+const $ = id => document.getElementById(id);
+const QS = new URLSearchParams(location.search);
+const idLim = QS.get("p");
+const SRV = QS.get("srv");  // solo per le prove
+function opzPeer(){ if (!SRV) return {}; const [host, port] = SRV.split(":"); return {host, port: +port || 9000, path: "/", secure: false}; }
+
+const mem = { get(k){ try { return localStorage.getItem(k); } catch(e) { return null; } }, set(k, v){ try { localStorage.setItem(k, v); } catch(e) {} } };
+let pid = mem.get("fovTriviaPid"); if (!pid) { pid = Math.random().toString(36).slice(2) + Date.now().toString(36); mem.set("fovTriviaPid", pid); }
+let nick = mem.get("fovTriviaNick") || "", team = mem.get("fovTriviaTeam"); team = team == null ? null : parseInt(team, 10);
+let st = null, conn = null, peer = null, entrato = false;
+let scelta = null, inviato = false, domCorrente = null;
+
+// ---------- iscrizione ----------
+$("nick").value = nick;
+SQUADRE.forEach((s, i) => {
+  const b = document.createElement("button"); b.textContent = s.nome; b.style.background = s.colore;
+  if (i === 2) b.style.color = "#2A2622";
+  b.onclick = () => { team = i; aggiornaIscr(); };
+  $("squadre").append(b);
+});
+function aggiornaIscr(){
+  [...$("squadre").children].forEach((b, i) => b.classList.toggle("sel", i === team));
+  $("bEntra").disabled = !($("nick").value.trim() && team != null);
+}
+$("nick").addEventListener("input", aggiornaIscr); aggiornaIscr();
+$("bEntra").onclick = () => {
+  nick = $("nick").value.trim().slice(0, 20); mem.set("fovTriviaNick", nick); mem.set("fovTriviaTeam", String(team));
+  entrato = true; mostra(); collega();
+};
+$("bCambia").onclick = () => { entrato = false; mostra(); };
+
+// ---------- rete ----------
+function collega(){
+  if (!idLim) { $("info").textContent = "Manca il codice della LIM: inquadra di nuovo il QR."; return; }
+  if (!peer || peer.destroyed) {
+    peer = new Peer(opzPeer());
+    peer.on("open", () => apri());
+    peer.on("disconnected", () => { setTimeout(() => { try { peer.reconnect(); } catch(e){} }, 1500); });
+    peer.on("error", err => {
+      $("info").textContent = err.type === "peer-unavailable" ? "La LIM non risponde: controlla che la pagina sia aperta." : "Connessione assente: riprovo…";
+      setTimeout(apri, 2500);
+    });
+  } else apri();
+}
+function apri(){
+  if (!peer || !peer.open) return;
+  if (conn && conn.open) { conn.send({t: "join", pid, nick, team}); return; }
+  conn = peer.connect(idLim, {reliable: true});
+  conn.on("open", () => { conn.send({t: "join", pid, nick, team}); $("info").textContent = "Collegato! Aspetta la prima domanda."; });
+  conn.on("data", d => { if (d && d.t === "stato") { st = d; st.ricevuto = Date.now(); disegna(); } });
+  conn.on("close", () => { $("info").textContent = "Collegamento perso: riprovo…"; setTimeout(apri, 1500); });
+}
+document.addEventListener("visibilitychange", () => { if (!document.hidden && entrato && (!conn || !conn.open)) collega(); });
+
+function vibra(ms){ try { navigator.vibrate && navigator.vibrate(ms); } catch(e){} }
+
+// ---------- disegno ----------
+function mostra(){
+  $("vIscrizione").classList.toggle("nascosto", entrato);
+  $("vGioco").classList.toggle("nascosto", !entrato);
+  if (entrato) {
+    $("chi").textContent = nick;
+    $("sq").textContent = SQUADRE[team].nome; $("sq").style.background = SQUADRE[team].colore;
+    document.documentElement.style.setProperty("--c", SQUADRE[team].colore);
+    $("buzzer").style.color = team === 2 ? "#2A2622" : "#fff";
+    document.documentElement.style.setProperty("--sc", team === 2 ? "#2A2622" : "#fff");
+  } else aggiornaIscr();
+}
+function disegna(){
+  if (!st) return;
+  const p = $("punti"); p.textContent = "";
+  SQUADRE.forEach((s, i) => { const x = document.createElement("span"); x.style.background = s.colore; x.textContent = s.nome + " " + st.punti[i]; if (i === 2) x.style.color = "#2A2622"; p.append(x); });
+
+  const bz = $("buzzer"), ab = $("abcd"), es = $("esito"), info = $("info");
+  if (st.n !== domCorrente) { domCorrente = st.n; scelta = null; inviato = false; }
+  const puoScegliere = (st.fase === "pronta" || st.fase === "aperta") && !st.escluso && !inviato;
+  if (ab.childElementCount !== st.nOpz) { ab.textContent = ""; for (let i = 0; i < st.nOpz; i++) { const x = document.createElement("button"); x.textContent = L[i]; x.onclick = () => { if (!x.disabled) { scelta = i; disegna(); } }; ab.append(x); } }
+  [...ab.children].forEach((x, k) => { x.classList.toggle("scelta", k === scelta); x.disabled = !puoScegliere; });
+  ab.classList.toggle("chiuso", !puoScegliere);
+  bz.classList.remove("nascosto"); ab.classList.remove("nascosto"); es.classList.add("nascosto");
+  bz.disabled = !(st.fase === "aperta" && puoScegliere && scelta != null);
+
+  if (st.fase === "lobby") { info.textContent = "Collegato! Aspetta la prima domanda."; ab.classList.add("nascosto"); }
+  else if (st.fase === "pronta") info.textContent = scelta == null ? "Leggi la domanda sulla LIM e scegli la lettera" : "Pronto: il buzzer si apre tra poco";
+  else if (st.fase === "aperta") {
+    if (st.escluso) info.textContent = "La tua squadra ha già risposto: aspetta";
+    else if (inviato) info.textContent = "Inviato…";
+    else info.textContent = scelta == null ? "Scegli una lettera, poi premi!" : "Premi!";
+  }
+  else if (st.fase === "esito") {
+    bz.classList.add("nascosto"); ab.classList.add("nascosto"); es.classList.remove("nascosto");
+    const mia = st.buzz && st.buzz.team === team, io = st.buzz && st.buzz.io;
+    if (st.esito === "giusta") { es.textContent = io ? "Giusta! Punti alla tua squadra" : (mia ? "Giusta! Ha risposto " + st.buzz.nick : "Giusta per la squadra " + SQUADRE[st.buzz.team].nome); es.style.background = mia ? "var(--ok)" : "var(--bianco)"; es.style.color = mia ? "#fff" : "var(--ink)"; if (mia) vibra([60, 40, 60]); }
+    else if (st.esito === "sbagliata") { es.textContent = mia ? (io ? "Sbagliata…" : "Sbagliata, ha risposto " + st.buzz.nick) : "Sbagliata! Tieni pronta la lettera"; es.style.background = mia ? "var(--ko)" : "var(--bianco)"; es.style.color = mia ? "#fff" : "var(--ink)"; if (!mia) inviato = false; }
+    else { es.textContent = "Era la " + (st.giusta != null ? L[st.giusta] : ""); es.style.background = "var(--bianco)"; es.style.color = "var(--ink)"; }
+    info.textContent = "Domanda " + st.n + " di " + st.tot;
+  }
+  else if (st.fase === "fine") { bz.classList.add("nascosto"); ab.classList.add("nascosto"); es.classList.remove("nascosto"); es.textContent = "Fine! Guarda la classifica sulla LIM"; es.style.background = "var(--bianco)"; es.style.color = "var(--ink)"; info.textContent = ""; }
+}
+
+$("buzzer").addEventListener("pointerdown", e => {
+  e.preventDefault();
+  if ($("buzzer").disabled || scelta == null || !conn || !conn.open) return;
+  conn.send({t: "buzz", c: scelta}); vibra(80); inviato = true; disegna();
+});
+
+if (nick && team != null) { entrato = true; mostra(); collega(); } else mostra();
+</script>
+</body>
+</html>
