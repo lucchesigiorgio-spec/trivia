@@ -163,7 +163,9 @@ function bip(f, d, tipo){ try{ ac = ac || new AudioContext(); const o = ac.creat
 
 // ---------- rete (PeerJS: la LIM è il "server", i telefoni si collegano) ----------
 function codice(){ const c = "abcdefghjkmnpqrstuvwxyz23456789"; let s = ""; for (let i=0;i<6;i++) s += c[Math.floor(Math.random()*c.length)]; return s; }
-let idLim; try { idLim = localStorage.getItem("fovTriviaId"); } catch(e) {}
+// ?stanza=nome dà un codice fisso, così il link dei giocatori resta sempre lo stesso
+const STANZA = (new URLSearchParams(location.search).get("stanza") || "").toLowerCase().replace(/[^a-z0-9-]/g, "").slice(0, 30);
+let idLim = STANZA ? "fov-trivia-" + STANZA : null; if (!idLim) { try { idLim = localStorage.getItem("fovTriviaId"); } catch(e) {} }
 if (!idLim) { idLim = "fov-trivia-" + codice(); try { localStorage.setItem("fovTriviaId", idLim); } catch(e) {} }
 let peer;
 // solo per le prove: ?srv=host:porta usa un server PeerJS diverso da quello pubblico
