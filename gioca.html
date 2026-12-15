@@ -2,197 +2,236 @@
 <html lang="it">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <meta name="theme-color" content="#2A2622">
 <title>Trivia · Buzzer</title>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,800&family=Public+Sans:wght@400;600;700&display=swap" rel="stylesheet">
 <style>
-:root{--crema:#E8E4D9;--ink:#2A2622;--ink2:#5E5750;--bianco:#FFFDF9;--c:#2A2622;--ok:#2F7D4F;--ko:#B23A2E}
-*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+/* Pagina leggera per telefoni anche vecchi: niente font da scaricare, niente librerie, niente CSS moderno. */
+*{-webkit-box-sizing:border-box;box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:rgba(0,0,0,0)}
 html,body{height:100%}
-body{background:var(--crema);color:var(--ink);font-family:"Public Sans",system-ui,sans-serif;display:flex;flex-direction:column;padding:max(16px,env(safe-area-inset-top)) 16px max(16px,env(safe-area-inset-bottom));user-select:none;-webkit-user-select:none}
-h1,h2,.big{font-family:"Bricolage Grotesque","Public Sans",sans-serif;letter-spacing:-.02em}
-button{font:inherit;cursor:pointer;border:0}
+body{background:#E8E4D9;color:#2A2622;font-family:-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;padding:14px;-webkit-user-select:none;user-select:none;-webkit-text-size-adjust:100%}
+h1{font-size:30px;line-height:1.1;margin:6px 0 14px}
+button{font-family:inherit;cursor:pointer;border:0;-webkit-appearance:none}
 .nascosto{display:none!important}
-/* iscrizione */
-#vIscrizione{display:flex;flex-direction:column;gap:18px;max-width:480px;margin:0 auto;width:100%}
-#vIscrizione h1{font-size:34px;line-height:1.05;margin-top:8px}
-label{font-weight:700;font-size:15px}
-input{font:inherit;font-size:22px;padding:14px 16px;border-radius:14px;border:2px solid var(--ink);background:var(--bianco);width:100%;margin-top:6px;user-select:text;-webkit-user-select:text}
-.squadre{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:6px}
-.squadre button{padding:22px 10px;border-radius:16px;color:#fff;font-size:22px;font-weight:800;font-family:"Bricolage Grotesque",sans-serif;opacity:.55}
-.squadre button.sel{opacity:1;box-shadow:0 0 0 4px var(--ink)}
-.entra{background:var(--ink);color:#fff;font-size:22px;font-weight:700;padding:16px;border-radius:16px}
-.entra:disabled{opacity:.35}
-.nota{font-size:14px;color:var(--ink2);line-height:1.4}
+.blocco{max-width:480px;margin:0 auto}
+label{display:block;font-weight:bold;font-size:16px;margin:14px 0 6px}
+input{font-family:inherit;font-size:22px;padding:12px 14px;border-radius:12px;border:2px solid #2A2622;background:#FFFDF9;width:100%;-webkit-appearance:none;-webkit-user-select:text;user-select:text}
+.sq{overflow:hidden;margin:0 -5px}
+.sq button{float:left;width:46%;margin:5px 2%;padding:20px 6px;border-radius:14px;color:#fff;font-size:21px;font-weight:bold;opacity:.5}
+.sq button.sel{opacity:1;border:4px solid #2A2622;padding:16px 2px}
+.entra{display:block;width:100%;margin-top:18px;background:#2A2622;color:#fff;font-size:22px;font-weight:bold;padding:16px;border-radius:14px}
+.entra[disabled]{opacity:.35}
+.nota{font-size:14px;color:#5E5750;line-height:1.4;margin-top:14px}
+.avviso{background:#B23A2E;color:#fff;border-radius:12px;padding:12px;margin-bottom:12px;font-weight:bold;line-height:1.35}
 /* gioco */
-#vGioco{flex:1;display:flex;flex-direction:column;gap:14px;min-height:0}
-.testa{display:flex;align-items:center;gap:10px}
-.testa .chi{flex:1;font-weight:700;font-size:18px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.testa .sq{padding:.25em .7em;border-radius:999px;color:#fff;font-weight:800}
-.testa button{background:transparent;color:var(--ink2);text-decoration:underline;font-size:14px}
-.info{font-size:20px;font-weight:700;text-align:center;min-height:2.6em;display:flex;align-items:center;justify-content:center}
-.buzzer{flex:none;margin:auto;border-radius:50%;width:min(84vw,56vh);height:min(84vw,56vh);background:var(--c);color:#fff;font-family:"Bricolage Grotesque",sans-serif;font-size:min(14vw,64px);font-weight:800;box-shadow:0 14px 0 rgba(0,0,0,.28);transition:transform .06s,box-shadow .06s}
-.buzzer:active:not(:disabled){transform:translateY(10px);box-shadow:0 4px 0 rgba(0,0,0,.28)}
-.buzzer:disabled{opacity:.28}
-.abcd{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
-.abcd button{aspect-ratio:1;border-radius:18px;background:var(--bianco);color:var(--c);box-shadow:inset 0 0 0 4px var(--c);font-family:"Bricolage Grotesque",sans-serif;font-size:min(11vw,52px);font-weight:800}
-.abcd button.scelta{background:var(--c);color:var(--sc,#fff);transform:scale(1.06)}
+.testa{overflow:hidden;line-height:30px}
+.testa .chi{font-weight:bold;font-size:18px}
+.testa .tag{display:inline-block;padding:0 10px;border-radius:15px;color:#fff;font-weight:bold;margin-left:6px}
+.testa a{float:right;color:#5E5750;font-size:14px}
+.punti{text-align:center;margin:8px 0 2px}
+.punti span{display:inline-block;padding:2px 8px;border-radius:9px;color:#fff;font-weight:bold;font-size:14px;margin:2px}
+.info{font-size:19px;font-weight:bold;text-align:center;min-height:52px;padding:6px 0;line-height:1.3}
+.abcd{overflow:hidden;margin:0 -4px 10px}
+.abcd button{float:left;width:23%;margin:0 1%;height:72px;border-radius:16px;background:#FFFDF9;border:4px solid #2A2622;font-size:38px;font-weight:bold;color:#2A2622}
+.abcd button.scelta{color:#fff}
 .abcd.chiuso button{opacity:.35}
-.punti{display:flex;gap:6px;justify-content:center}
-.punti span{padding:.2em .6em;border-radius:10px;color:#fff;font-weight:800;font-size:15px}
-.esito{flex:1;display:flex;align-items:center;justify-content:center;text-align:center;font-family:"Bricolage Grotesque",sans-serif;font-size:min(11vw,52px);font-weight:800;line-height:1.05;border-radius:28px;padding:20px}
+.buzzer{display:block;margin:6px auto 0;width:220px;height:220px;border-radius:50%;color:#fff;font-size:46px;font-weight:bold;-webkit-box-shadow:0 12px 0 rgba(0,0,0,.28);box-shadow:0 12px 0 rgba(0,0,0,.28)}
+.buzzer.giu{-webkit-transform:translateY(9px);transform:translateY(9px);-webkit-box-shadow:0 3px 0 rgba(0,0,0,.28);box-shadow:0 3px 0 rgba(0,0,0,.28)}
+.buzzer[disabled]{opacity:.28}
+.esito{font-size:34px;font-weight:bold;text-align:center;line-height:1.15;border-radius:24px;padding:40px 16px;margin-top:10px}
+.rete{font-size:12px;color:#5E5750;text-align:center;margin-top:16px}
+@media (min-height:640px){ .buzzer{width:260px;height:260px;font-size:54px} .abcd button{height:84px} }
+@media (max-width:340px){ .buzzer{width:190px;height:190px;font-size:40px} .abcd button{height:62px;font-size:32px} h1{font-size:26px} }
 </style>
 </head>
 <body>
 
-<section id="vIscrizione">
+<div class="blocco" id="vIscrizione">
+  <div class="avviso nascosto" id="manca"></div>
   <h1>Entra nel trivia</h1>
-  <div><label for="nick">Il tuo nickname</label><input id="nick" maxlength="20" autocomplete="off" placeholder="es. Ninja del protocollo"></div>
-  <div><label>La tua squadra</label><div class="squadre" id="squadre"></div></div>
+  <label for="nick">Il tuo nickname</label>
+  <input id="nick" maxlength="20" autocomplete="off" autocorrect="off" placeholder="es. Ninja del protocollo">
+  <label>La tua squadra</label>
+  <div class="sq" id="squadre"></div>
   <button class="entra" id="bEntra" disabled>Entra</button>
-  <p class="nota">Non serve un account. Usa un nickname, non il tuo nome vero: si vede sulla LIM. Alla fine del gioco non resta salvato niente.</p>
-</section>
+  <p class="nota">Non serve un account. Usa un nickname, non il tuo nome vero: si vede sulla LIM. A fine partita i dati si cancellano.</p>
+</div>
 
-<section id="vGioco" class="nascosto">
-  <div class="testa"><span class="chi" id="chi"></span><span class="sq" id="sq"></span><button id="bCambia">cambia</button></div>
+<div class="blocco nascosto" id="vGioco">
+  <div class="testa"><a href="#" id="bCambia">cambia</a><span class="chi" id="chi"></span><span class="tag" id="tag"></span></div>
   <div class="punti" id="punti"></div>
-  <div class="info" id="info">Collegamento alla LIM…</div>
+  <div class="info" id="info">Collegamento…</div>
   <div class="abcd" id="abcd"></div>
   <button class="buzzer" id="buzzer" disabled>BUZZ</button>
   <div class="esito nascosto" id="esito"></div>
-</section>
+  <div class="rete" id="rete"></div>
+</div>
 
-<script src="vendor/peerjs.min.js"></script>
+<script src="config.js"></script>
+<script src="rete.js"></script>
 <script>
-"use strict";
-const SQUADRE = [
-  {nome:"Rossa", colore:"#C8713A"}, {nome:"Verde", colore:"#2F6B5E"},
-  {nome:"Gialla", colore:"#D9A02B"}, {nome:"Blu", colore:"#3B5B8C"}
-];
-const L = "ABCD";
-const $ = id => document.getElementById(id);
-const QS = new URLSearchParams(location.search);
-const idLim = QS.get("p");
-const SRV = QS.get("srv");  // solo per le prove
-function opzPeer(){ if (!SRV) return {}; const [host, port] = SRV.split(":"); return {host, port: +port || 9000, path: "/", secure: false}; }
+(function () {
+  "use strict";
+  var SQUADRE = [
+    { nome: "Rossa", colore: "#C8713A", testo: "#fff" }, { nome: "Verde", colore: "#2F6B5E", testo: "#fff" },
+    { nome: "Gialla", colore: "#D9A02B", testo: "#2A2622" }, { nome: "Blu", colore: "#3B5B8C", testo: "#fff" }
+  ];
+  var L = "ABCD";
+  function $(id) { return document.getElementById(id); }
+  function mostra(e, si) { e.className = e.className.replace(/\s*nascosto/g, "") + (si ? "" : " nascosto"); }
+  function classe(e, nome, si) { var c = " " + e.className + " "; c = c.replace(" " + nome + " ", " "); e.className = (c + (si ? nome : "")).replace(/^\s+|\s+$/g, ""); }
 
-const mem = { get(k){ try { return localStorage.getItem(k); } catch(e) { return null; } }, set(k, v){ try { localStorage.setItem(k, v); } catch(e) {} } };
-let pid = mem.get("fovTriviaPid"); if (!pid) { pid = Math.random().toString(36).slice(2) + Date.now().toString(36); mem.set("fovTriviaPid", pid); }
-let nick = mem.get("fovTriviaNick") || "", team = mem.get("fovTriviaTeam"); team = team == null ? null : parseInt(team, 10);
-let st = null, conn = null, peer = null, entrato = false;
-let scelta = null, inviato = false, domCorrente = null;
+  var STANZA = (Rete.parametro("s") || Rete.parametro("stanza") || "").toLowerCase().replace(/[^a-z0-9-]/g, "").slice(0, 30);
+  var mem = {
+    get: function (k) { try { return window.localStorage.getItem(k); } catch (e) { return null; } },
+    set: function (k, v) { try { window.localStorage.setItem(k, v); } catch (e) {} }
+  };
+  var pid = mem.get("fovTrPid");
+  if (!pid || !/^[a-z0-9]+$/.test(pid)) { pid = Math.random().toString(36).slice(2, 10) + new Date().getTime().toString(36); mem.set("fovTrPid", pid); }
+  var nick = mem.get("fovTrNick") || "", team = mem.get("fovTrTeam");
+  team = team === null || team === "" ? null : parseInt(team, 10);
+  var entrato = false, st = null, scelta = null, inviato = false, giroCorrente = null, ascolto = null, timerVivo = null, iscritto = false;
 
-// ---------- iscrizione ----------
-$("nick").value = nick;
-SQUADRE.forEach((s, i) => {
-  const b = document.createElement("button"); b.textContent = s.nome; b.style.background = s.colore;
-  if (i === 2) b.style.color = "#2A2622";
-  b.onclick = () => { team = i; aggiornaIscr(); };
-  $("squadre").append(b);
-});
-function aggiornaIscr(){
-  [...$("squadre").children].forEach((b, i) => b.classList.toggle("sel", i === team));
-  $("bEntra").disabled = !($("nick").value.trim() && team != null);
-}
-$("nick").addEventListener("input", aggiornaIscr); aggiornaIscr();
-$("bEntra").onclick = () => {
-  nick = $("nick").value.trim().slice(0, 20); mem.set("fovTriviaNick", nick); mem.set("fovTriviaTeam", String(team));
-  entrato = true; mostra(); collega();
-};
-$("bCambia").onclick = () => { entrato = false; mostra(); };
+  if (!Rete.configurato || !STANZA) {
+    $("manca").innerHTML = "Questo link è incompleto: inquadra di nuovo il QR che vedi sulla LIM.";
+    mostra($("manca"), true);
+  }
 
-// ---------- rete ----------
-let tentativi = 0, timerConn = null;
-const CONSIGLIO = "Non riesco a collegarmi. Prova a passare ai dati mobili (o al Wi-Fi) e ricarica la pagina.";
-function collega(){
-  if (!idLim) { $("info").textContent = "Manca il codice della LIM: inquadra di nuovo il QR."; return; }
-  if (!peer || peer.destroyed) {
-    const pe = new Peer(opzPeer()); peer = pe;
-    pe.on("open", () => apri());
-    pe.on("disconnected", () => { setTimeout(() => { if (peer === pe && !pe.destroyed) { try { pe.reconnect(); } catch(e){} } }, 1500); });
-    pe.on("error", err => {
-      tentativi++;
-      $("info").textContent = err.type === "peer-unavailable" ? "La LIM non risponde: inquadra il QR che vedi ora sulla LIM." : (tentativi >= 3 ? CONSIGLIO : "Connessione assente: riprovo…");
-      setTimeout(collega, 2500);
+  // ---------- iscrizione ----------
+  $("nick").value = nick;
+  SQUADRE.forEach(function (s, i) {
+    var b = document.createElement("button");
+    b.appendChild(document.createTextNode(s.nome));
+    b.style.background = s.colore; b.style.color = s.testo;
+    b.onclick = function () { team = i; aggiornaIscr(); };
+    $("squadre").appendChild(b);
+  });
+  function aggiornaIscr() {
+    var bs = $("squadre").getElementsByTagName("button"), i;
+    for (i = 0; i < bs.length; i++) classe(bs[i], "sel", i === team);
+    $("bEntra").disabled = !(trim($("nick").value) && team !== null && Rete.configurato && STANZA);
+  }
+  function trim(s) { return String(s || "").replace(/^\s+|\s+$/g, ""); }
+  $("nick").oninput = aggiornaIscr; $("nick").onkeyup = aggiornaIscr; aggiornaIscr();
+  $("bEntra").onclick = function () {
+    if ($("bEntra").disabled) return;
+    nick = trim($("nick").value).slice(0, 20); mem.set("fovTrNick", nick); mem.set("fovTrTeam", String(team));
+    try { $("nick").blur(); } catch (e) {}
+    entra();
+  };
+  $("bCambia").onclick = function (e) { if (e && e.preventDefault) e.preventDefault(); entrato = false; vista(); return false; };
+
+  // ---------- rete ----------
+  function base() { return "stanze/" + STANZA; }
+  function iscriviti(cb) {
+    Rete.scrivi("PUT", base() + "/in/g/" + pid, { n: nick, t: team, v: Rete.ORA }, function (err) {
+      iscritto = !err;
+      if (err) $("info").innerHTML = "Non riesco a collegarmi. Controlla internet (prova i dati mobili) e riprovo da solo…";
+      if (cb) cb(err);
     });
-  } else if (!peer.open) { try { peer.reconnect(); } catch(e){} }
-  else apri();
-}
-function apri(){
-  if (!peer || !peer.open) return;
-  if (conn && conn.open) { conn.send({t: "join", pid, nick, team}); return; }
-  if (conn) { const v = conn; conn = null; try { v.close(); } catch(e){} }
-  clearTimeout(timerConn);
-  const c = peer.connect(idLim, {reliable: true}); conn = c;
-  timerConn = setTimeout(() => {
-    if (conn !== c || c.open) return;
-    tentativi++;
-    $("info").textContent = tentativi >= 2 ? CONSIGLIO : "Collegamento lento: riprovo…";
-    conn = null; try { c.close(); } catch(e){}
-    apri();
-  }, 8000);
-  c.on("open", () => { if (conn !== c) return; clearTimeout(timerConn); tentativi = 0; c.send({t: "join", pid, nick, team}); $("info").textContent = "Collegato! Aspetta la prima domanda."; });
-  c.on("data", d => { if (conn === c && d && d.t === "stato") { st = d; st.ricevuto = Date.now(); disegna(); } });
-  c.on("close", () => { if (conn !== c) return; conn = null; $("info").textContent = "Collegamento perso: riprovo…"; setTimeout(apri, 1500); });
-  c.on("error", () => {});
-}
-document.addEventListener("visibilitychange", () => { if (!document.hidden && entrato && (!conn || !conn.open)) { conn = null; collega(); } });
-
-function vibra(ms){ try { navigator.vibrate && navigator.vibrate(ms); } catch(e){} }
-
-// ---------- disegno ----------
-function mostra(){
-  $("vIscrizione").classList.toggle("nascosto", entrato);
-  $("vGioco").classList.toggle("nascosto", !entrato);
-  if (entrato) {
-    $("chi").textContent = nick;
-    $("sq").textContent = SQUADRE[team].nome; $("sq").style.background = SQUADRE[team].colore;
-    document.documentElement.style.setProperty("--c", SQUADRE[team].colore);
-    $("buzzer").style.color = team === 2 ? "#2A2622" : "#fff";
-    document.documentElement.style.setProperty("--sc", team === 2 ? "#2A2622" : "#fff");
-  } else aggiornaIscr();
-}
-function disegna(){
-  if (!st) return;
-  const p = $("punti"); p.textContent = "";
-  SQUADRE.forEach((s, i) => { const x = document.createElement("span"); x.style.background = s.colore; x.textContent = s.nome + " " + st.punti[i]; if (i === 2) x.style.color = "#2A2622"; p.append(x); });
-
-  const bz = $("buzzer"), ab = $("abcd"), es = $("esito"), info = $("info");
-  if (st.n !== domCorrente) { domCorrente = st.n; scelta = null; inviato = false; }
-  const puoScegliere = (st.fase === "pronta" || st.fase === "aperta") && !st.escluso && !inviato;
-  if (ab.childElementCount !== st.nOpz) { ab.textContent = ""; for (let i = 0; i < st.nOpz; i++) { const x = document.createElement("button"); x.textContent = L[i]; x.onclick = () => { if (!x.disabled) { scelta = i; disegna(); } }; ab.append(x); } }
-  [...ab.children].forEach((x, k) => { x.classList.toggle("scelta", k === scelta); x.disabled = !puoScegliere; });
-  ab.classList.toggle("chiuso", !puoScegliere);
-  bz.classList.remove("nascosto"); ab.classList.remove("nascosto"); es.classList.add("nascosto");
-  bz.disabled = !(st.fase === "aperta" && puoScegliere && scelta != null);
-
-  if (st.fase === "lobby") { info.textContent = "Collegato! Aspetta la prima domanda."; ab.classList.add("nascosto"); }
-  else if (st.fase === "pronta") info.textContent = scelta == null ? "Leggi la domanda sulla LIM e scegli la lettera" : "Pronto: il buzzer si apre tra poco";
-  else if (st.fase === "aperta") {
-    if (st.escluso) info.textContent = "La tua squadra ha già risposto: aspetta";
-    else if (inviato) info.textContent = "Inviato…";
-    else info.textContent = scelta == null ? "Scegli una lettera, poi premi!" : "Premi!";
   }
-  else if (st.fase === "esito") {
-    bz.classList.add("nascosto"); ab.classList.add("nascosto"); es.classList.remove("nascosto");
-    const mia = st.buzz && st.buzz.team === team, io = st.buzz && st.buzz.io;
-    if (st.esito === "giusta") { es.textContent = io ? "Giusta! Punti alla tua squadra" : (mia ? "Giusta! Ha risposto " + st.buzz.nick : "Giusta per la squadra " + SQUADRE[st.buzz.team].nome); es.style.background = mia ? "var(--ok)" : "var(--bianco)"; es.style.color = mia ? "#fff" : "var(--ink)"; if (mia) vibra([60, 40, 60]); }
-    else if (st.esito === "sbagliata") { es.textContent = mia ? (io ? "Sbagliata…" : "Sbagliata, ha risposto " + st.buzz.nick) : "Sbagliata! Tieni pronta la lettera"; es.style.background = mia ? "var(--ko)" : "var(--bianco)"; es.style.color = mia ? "#fff" : "var(--ink)"; if (!mia) inviato = false; }
-    else { es.textContent = "Era la " + (st.giusta != null ? L[st.giusta] : ""); es.style.background = "var(--bianco)"; es.style.color = "var(--ink)"; }
-    info.textContent = "Domanda " + st.n + " di " + st.tot;
+  function entra() {
+    entrato = true; vista();
+    $("info").innerHTML = "Collegamento…";
+    iscriviti(function (err) { if (err) setTimeout(function () { if (!iscritto) iscriviti(); }, 3000); });
+    if (!ascolto) ascolto = Rete.ascolta(base() + "/stato", function (d) { st = d; disegna(); }, 1000, function (s) {
+      $("rete").innerHTML = s === "diretta" ? "collegato in diretta" : s === "lettura" ? "collegato (modalità leggera)" : "rete instabile, riprovo…";
+    });
+    clearInterval(timerVivo);
+    timerVivo = setInterval(function () { if (entrato) iscriviti(); }, 20000);   // "sono ancora qui"
   }
-  else if (st.fase === "fine") { bz.classList.add("nascosto"); ab.classList.add("nascosto"); es.classList.remove("nascosto"); es.textContent = "Fine! Guarda la classifica sulla LIM"; es.style.background = "var(--bianco)"; es.style.color = "var(--ink)"; info.textContent = ""; }
-}
+  document.addEventListener("visibilitychange", function () {
+    if (!document.hidden && entrato) { iscriviti(); if (ascolto) ascolto.ora(); }
+  });
 
-$("buzzer").addEventListener("pointerdown", e => {
-  e.preventDefault();
-  if ($("buzzer").disabled || scelta == null || !conn || !conn.open) return;
-  conn.send({t: "buzz", c: scelta}); vibra(80); inviato = true; disegna();
-});
+  function vibra(ms) { try { if (navigator.vibrate) navigator.vibrate(ms); } catch (e) {} }
 
-if (nick && team != null) { entrato = true; mostra(); collega(); } else mostra();
+  // ---------- disegno ----------
+  function vista() {
+    mostra($("vIscrizione"), !entrato); mostra($("vGioco"), entrato);
+    if (entrato) {
+      var s = SQUADRE[team];
+      $("chi").innerHTML = ""; $("chi").appendChild(document.createTextNode(nick));
+      $("tag").innerHTML = s.nome; $("tag").style.background = s.colore; $("tag").style.color = s.testo;
+      $("buzzer").style.background = s.colore; $("buzzer").style.color = s.testo;
+      disegna();
+    } else aggiornaIscr();
+  }
+  function escluso() { return !!(st && st.escluse && ("," + st.escluse + ",").indexOf("," + team + ",") >= 0); }
+  function esito(testo, sfondo, colore) { var e = $("esito"); e.innerHTML = ""; e.appendChild(document.createTextNode(testo)); e.style.background = sfondo; e.style.color = colore; }
+
+  function disegna() {
+    if (!entrato) return;
+    var bz = $("buzzer"), ab = $("abcd"), es = $("esito"), info = $("info"), s = SQUADRE[team], i;
+    if (!st || !st.fase) { info.innerHTML = iscritto ? "Collegato! Aspetta che parta il gioco." : "Collegamento…"; mostra(ab, false); mostra(bz, false); mostra(es, false); return; }
+
+    var p = $("punti"); p.innerHTML = "";
+    SQUADRE.forEach(function (q, k) {
+      var x = document.createElement("span"); x.style.background = q.colore; x.style.color = q.testo;
+      x.appendChild(document.createTextNode(q.nome + " " + ((st.punti && st.punti[k]) || 0))); p.appendChild(x);
+    });
+
+    if (st.giro !== giroCorrente) { giroCorrente = st.giro; inviato = false; if (st.fase === "pronta" || !st.tieni) scelta = null; }
+    var nOpz = st.nOpz || 4;
+    if (ab.childNodes.length !== nOpz) {
+      ab.innerHTML = "";
+      for (i = 0; i < nOpz; i++) (function (k) {
+        var x = document.createElement("button"); x.appendChild(document.createTextNode(L.charAt(k)));
+        x.onclick = function () { if (!x.disabled) { scelta = k; disegna(); } };
+        ab.appendChild(x);
+      })(i);
+    }
+    var puo = (st.fase === "pronta" || st.fase === "aperta") && !escluso() && !inviato;
+    var bs = ab.getElementsByTagName("button");
+    for (i = 0; i < bs.length; i++) {
+      bs[i].disabled = !puo; classe(bs[i], "scelta", i === scelta);
+      bs[i].style.background = i === scelta ? s.colore : "#FFFDF9"; bs[i].style.borderColor = s.colore;
+      bs[i].style.color = i === scelta ? s.testo : "#2A2622";
+    }
+    classe(ab, "chiuso", !puo);
+    mostra(bz, true); mostra(ab, true); mostra(es, false);
+    bz.disabled = !(st.fase === "aperta" && puo && scelta !== null);
+
+    if (st.fase === "lobby") { info.innerHTML = "Collegato! Aspetta la prima domanda."; mostra(ab, false); }
+    else if (st.fase === "pronta") info.innerHTML = scelta === null ? "Leggi la domanda sulla LIM e scegli la lettera" : "Pronto: il buzzer si apre tra poco";
+    else if (st.fase === "aperta") {
+      if (escluso()) info.innerHTML = "La tua squadra ha già risposto: aspetta";
+      else if (inviato) info.innerHTML = "Inviato…";
+      else info.innerHTML = scelta === null ? "Scegli una lettera, poi premi!" : "Premi!";
+    } else if (st.fase === "esito") {
+      mostra(bz, false); mostra(ab, false); mostra(es, true);
+      var b = st.buzz, mia = !!(b && b.team === team), io = !!(b && b.pid === pid);
+      if (st.esito === "giusta" && b) { esito(io ? "Giusta! Punti alla tua squadra" : (mia ? "Giusta! Ha risposto " + b.nick : "Giusta per la squadra " + SQUADRE[b.team].nome), mia ? "#2F7D4F" : "#FFFDF9", mia ? "#fff" : "#2A2622"); if (mia && st.giro + "ok" !== vibrato) { vibrato = st.giro + "ok"; vibra([60, 40, 60]); } }
+      else if (st.esito === "sbagliata" && b) { esito(mia ? (io ? "Sbagliata…" : "Sbagliata, ha risposto " + b.nick) : "Sbagliata! Tieni pronta la lettera", mia ? "#B23A2E" : "#FFFDF9", mia ? "#fff" : "#2A2622"); }
+      else esito("Era la " + (st.giusta !== null && st.giusta !== undefined ? L.charAt(st.giusta) : ""), "#FFFDF9", "#2A2622");
+      info.innerHTML = "Domanda " + st.n + " di " + st.tot;
+    } else if (st.fase === "fine") {
+      mostra(bz, false); mostra(ab, false); mostra(es, true);
+      esito("Fine! Guarda la classifica sulla LIM", "#FFFDF9", "#2A2622"); info.innerHTML = "";
+    }
+  }
+  var vibrato = "";
+
+  // buzzer: touchstart per la reattività (i vecchi iPhone non hanno i pointer events), click come riserva
+  var premutoA = 0;
+  function premi(e) {
+    if (e && e.preventDefault) e.preventDefault();
+    var ora = new Date().getTime(); if (ora - premutoA < 600) return; premutoA = ora;
+    var bz = $("buzzer");
+    if (bz.disabled || scelta === null || !st || st.fase !== "aperta") return;
+    var giro = st.giro, c = scelta;
+    inviato = true; vibra(80); classe(bz, "giu", true); setTimeout(function () { classe(bz, "giu", false); }, 120);
+    disegna();
+    Rete.scrivi("PUT", base() + "/in/b/" + giro + "/" + pid, { c: c, t: team, ts: Rete.ORA }, function (err) {
+      if (err && st && st.giro === giro) { inviato = false; $("info").innerHTML = "Non è arrivato: premi di nuovo!"; disegna(); }
+    }, 2);
+    return false;
+  }
+  $("buzzer").addEventListener("touchstart", premi, false);
+  $("buzzer").addEventListener("mousedown", premi, false);
+
+  if (nick && team !== null && team >= 0 && team < 4 && Rete.configurato && STANZA) entra(); else vista();
+})();
 </script>
 </body>
 </html>
