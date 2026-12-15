@@ -37,7 +37,7 @@ button:disabled{opacity:.35;cursor:default}
 .lobby{display:flex;gap:40px;align-items:center;flex:1}
 .qr{background:#fff;padding:22px;border-radius:24px;text-align:center}
 .qr #qr svg,.qr #qr img{width:min(46vh,420px);height:auto;display:block}
-.qr .url{font-size:15px;color:var(--ink2);margin-top:10px;word-break:break-all;max-width:420px}
+.qr .url{font-size:22px;font-weight:700;color:var(--ink2);margin-top:10px;word-break:break-all;max-width:420px}
 .lobby .istr h2{font-size:56px;line-height:1.02;margin-bottom:18px}
 .lobby .istr p{font-size:24px;line-height:1.4;color:var(--ink2);margin-bottom:10px}
 /* domanda */
@@ -78,6 +78,7 @@ button:disabled{opacity:.35;cursor:default}
       <h1 id="titolo">Trivia</h1>
       <span class="pill" id="contatore"></span>
       <span class="pill" id="giocatori">0 giocatori</span>
+      <span class="stato" id="rete"></span>
     </div>
     <div class="barra" id="barra">
       <button class="sec" id="bPrev" title="Domanda precedente">◀</button>
@@ -89,12 +90,14 @@ button:disabled{opacity:.35;cursor:default}
       <button class="sec" id="tClass">Classifica</button>
       <button class="sec" id="tSquadre">Squadre</button>
       <button class="sec" id="tQR">QR</button>
+      <button class="sec" id="bNuova" title="Cancella punti e giocatori">Nuova partita</button>
     </div>
 
     <section class="lobby" id="vLobby">
       <div class="qr"><div id="qr">Collegamento in corso…</div><div class="url" id="url"></div></div>
       <div class="istr">
         <h2>Inquadrate il QR con il telefono</h2>
+        <p>Il QR non si legge? Aprite l'indirizzo scritto sotto il codice.</p>
         <p>Scrivete un nickname (non serve il nome vero) e scegliete la vostra squadra.</p>
         <p>Sul telefono scegliete A, B, C o D e poi premete il buzzer: vale la risposta di chi preme per primo.</p>
         <div class="ctrl" style="margin-top:22px" id="ctrlLobby"><button id="bInizia">Inizia il gioco</button></div>
@@ -117,7 +120,7 @@ button:disabled{opacity:.35;cursor:default}
     <section class="fine nascosto" id="vFine">
       <h2 id="titFine">Classifica finale</h2>
       <div class="classifica" id="classifica"></div>
-      <div class="ctrl"><button class="sec" id="bRiprendi">Torna alle domande</button></div>
+      <div class="ctrl"><button class="sec" id="bRiprendi">Torna alle domande</button> <button class="sec" id="bCancella">Fine: cancella i dati della partita</button></div>
     </section>
   </div>
 
@@ -125,7 +128,8 @@ button:disabled{opacity:.35;cursor:default}
 </div>
 
 <script src="vendor/qrcode.js"></script>
-<script src="vendor/peerjs.min.js"></script>
+<script src="config.js"></script>
+<script src="rete.js"></script>
 <script src="domande.js"></script>
 <script>
 "use strict";
@@ -142,18 +146,21 @@ const el = (tag, cls, txt) => { const e = document.createElement(tag); if (cls) 
 
 // ---------- stato del gioco (tutto qui, la pagina si disegna da questo) ----------
 const S = {
-  fase: "lobby",        // lobby | pronta | aperta | risposta | esito | fine
+  fase: "lobby",        // lobby | pronta | aperta | esito | fine
   qi: 0,
+  giro: "g0",           // cambia a ogni apertura del buzzer: i buzz vecchi non contano
+  nGiro: 0,
   punti: [0,0,0,0],
   escluse: [],          // squadre che hanno già sbagliato su questa domanda
   buzz: null,           // {pid, nick, team}
   scelta: null,         // indice scelto
-  esito: null,          // "giusta" | "sbagliata" | "tempo"
+  esito: null,          // "giusta" | "sbagliata" | "tempo" | "rivelata" | "fine-sbagliata"
   scadenza: 0,          // ms epoch della fine del timer
-  restoBuzzer: 0        // ms rimasti al buzzer quando si è bloccato
+  restoBuzzer: 0,       // ms rimasti al buzzer quando si è bloccato
+  tieni: false          // dopo un errore le altre squadre tengono la lettera scelta
 };
 let vista = null;     // solo LIM: null | "classifica" | "squadre" | "qr" (il gioco sotto non si ferma)
-const giocatori = new Map(); // pid -> {nick, team, conn}
+const giocatori = new Map(); // pid -> {nick, team, vivo, visto, v}
 
 // ---------- suoni (nessun file: WebAudio) ----------
 let ac;
@@ -161,78 +168,100 @@ function bip(f, d, tipo){ try{ ac = ac || new AudioContext(); const o = ac.creat
   o.type = tipo || "square"; o.frequency.value = f; g.gain.value = .12; o.connect(g); g.connect(ac.destination);
   o.start(); g.gain.exponentialRampToValueAtTime(.0001, ac.currentTime + d); o.stop(ac.currentTime + d); }catch(e){} }
 
-// ---------- rete (PeerJS: la LIM è il "server", i telefoni si collegano) ----------
-function codice(){ const c = "abcdefghjkmnpqrstuvwxyz23456789"; let s = ""; for (let i=0;i<6;i++) s += c[Math.floor(Math.random()*c.length)]; return s; }
+// ---------- rete: tutto passa dal database (Firebase), telefoni e LIM non si parlano direttamente ----------
+function codice(){ const c = "abcdefghjkmnpqrstuvwxyz23456789"; let s = ""; for (let i=0;i<5;i++) s += c[Math.floor(Math.random()*c.length)]; return s; }
 // ?stanza=nome dà un codice fisso, così il link dei giocatori resta sempre lo stesso
-const STANZA = (new URLSearchParams(location.search).get("stanza") || "").toLowerCase().replace(/[^a-z0-9-]/g, "").slice(0, 30);
-let idLim = STANZA ? "fov-trivia-" + STANZA : null; if (!idLim) { try { idLim = localStorage.getItem("fovTriviaId"); } catch(e) {} }
-if (!idLim) { idLim = "fov-trivia-" + codice(); try { localStorage.setItem("fovTriviaId", idLim); } catch(e) {} }
-let peer;
-// solo per le prove: ?srv=host:porta usa un server PeerJS diverso da quello pubblico
-const SRV = new URLSearchParams(location.search).get("srv");
-function opzPeer(){ if (!SRV) return {}; const [host, port] = SRV.split(":"); return {host, port: +port || 9000, path: "/", secure: false}; }
-function avviaPeer(){
-  peer = new Peer(idLim, opzPeer());
-  peer.on("open", id => { mostraQR(id); });
-  peer.on("connection", conn => {
-    conn.on("data", d => ricevi(conn, d));
-    conn.on("close", () => { for (const [pid, g] of giocatori) if (g.conn === conn) { g.conn = null; } disegna(); });
-  });
-  peer.on("disconnected", () => { setTimeout(() => { try { peer.reconnect(); } catch(e){} }, 1500); });
-  peer.on("error", err => {
-    if (err.type === "unavailable-id") { idLim = "fov-trivia-" + codice(); try { localStorage.setItem("fovTriviaId", idLim); } catch(e) {} peer.destroy(); avviaPeer(); return; }
-    if (err.type === "network" || err.type === "server-error" || err.type === "socket-error") { $("qr").textContent = "Connessione assente: controlla internet e ricarica la pagina."; }
-  });
+let STANZA = (Rete.parametro("stanza") || "").toLowerCase().replace(/[^a-z0-9-]/g, "").slice(0, 30);
+if (!STANZA) { try { STANZA = localStorage.getItem("fovTrStanza") || ""; } catch(e) {} }
+if (!STANZA) { STANZA = codice(); try { localStorage.setItem("fovTrStanza", STANZA); } catch(e) {} }
+const BASE = "stanze/" + STANZA;
+let inArrivo = {g: {}, b: {}}, timerBuzz = null, statoRete = "";
+
+function urlGioco(){
+  const u = new URL("gioca.html", location.href);
+  u.search = "?s=" + encodeURIComponent(STANZA) + (Rete.parametro("db") ? "&db=" + encodeURIComponent(Rete.parametro("db")) : "");
+  return u.href;
 }
-function urlGioco(id){ const u = new URL("gioca.html", location.href); u.search = "?p=" + encodeURIComponent(id) + (SRV ? "&srv=" + encodeURIComponent(SRV) : ""); return u.href; }
-function mostraQR(id){
-  const href = urlGioco(id);
+function mostraQR(){
+  const href = urlGioco();
   const q = qrcode(0, "M"); q.addData(href); q.make();
   $("qr").innerHTML = q.createSvgTag({cellSize: 8, margin: 2, scalable: true});
-  $("url").textContent = href;
+  $("url").textContent = href.replace(/^https?:\/\//, "");
 }
 
-function ricevi(conn, d){
-  if (!d || typeof d !== "object") return;
-  if (d.t === "join") {
-    const nick = String(d.nick || "").trim().slice(0, 20) || "Senza nome";
-    const team = Math.max(0, Math.min(3, parseInt(d.team, 10) || 0));
-    const pid = String(d.pid || "").slice(0, 40); if (!pid) return;
-    giocatori.set(pid, {nick, team, conn});
-    conn.pid = pid;
-    bip(660, .08, "sine");
-    disegna(); invia(pid);
-    return;
-  }
-  const pid = conn.pid, g = pid && giocatori.get(pid); if (!g) return;
-  // il telefono manda il buzz insieme alla lettera scelta prima: chi arriva primo risponde per la squadra
-  if (d.t === "buzz" && S.fase === "aperta" && !S.escluse.includes(g.team)) {
-    const c = parseInt(d.c, 10); const dom = CFG.domande[S.qi];
-    if (!(c >= 0 && c < dom.risposte.length)) return;
-    S.buzz = {pid, nick: g.nick, team: g.team};
+// stato pubblicato per i telefoni: una scrittura alla volta, l'ultima vince
+let inVolo = false, daRiscrivere = false;
+function statoPubblico(){
+  const dom = CFG.domande[S.qi];
+  return { fase: S.fase, giro: S.giro, tieni: S.tieni, n: S.qi + 1, tot: CFG.domande.length, nOpz: dom ? dom.risposte.length : 4,
+    escluse: S.escluse.join(","), buzz: S.buzz, scelta: S.scelta, esito: S.esito,
+    giusta: (S.fase === "esito" && dom && S.esito !== "sbagliata") ? dom.giusta : null, punti: S.punti, S: S };
+}
+function inviaTutti(){
+  if (inVolo) { daRiscrivere = true; return; }
+  inVolo = true; daRiscrivere = false;
+  Rete.scrivi("PUT", BASE + "/stato", statoPubblico(), err => {
+    inVolo = false;
+    if (err) { segnalaRete("errore"); setTimeout(inviaTutti, 1000); return; }
+    if (daRiscrivere) inviaTutti();
+  });
+}
+function segnalaRete(s){ statoRete = s; const e = $("rete"); if (e) e.textContent = s === "errore" ? "⚠ Rete instabile: riprovo da solo…" : ""; }
+
+function riceviIn(d){
+  inArrivo = d || {g: {}, b: {}};
+  const g = inArrivo.g || {}, ora = Date.now();
+  let nuovi = false;
+  Object.keys(g).forEach(pid => {
+    const x = g[pid] || {}; const prima = giocatori.get(pid);
+    const nick = String(x.n || "").trim().slice(0, 20) || "Senza nome";
+    const team = Math.max(0, Math.min(3, parseInt(x.t, 10) || 0));
+    if (!prima) nuovi = true;
+    const visto = (!prima || prima.v !== x.v) ? ora : prima.visto;
+    giocatori.set(pid, {nick, team, v: x.v, visto, vivo: true});
+  });
+  for (const pid of [...giocatori.keys()]) if (!g[pid]) giocatori.delete(pid);
+  if (nuovi) bip(660, .08, "sine");
+  controllaBuzz();
+  disegna();
+}
+// chi ha premuto per primo: si aspetta un attimo dopo il primo buzz e vince l'orario del server più basso
+function controllaBuzz(){
+  if (S.fase !== "aperta" || timerBuzz) return;
+  const b = (inArrivo.b || {})[S.giro]; if (!b || !Object.keys(b).length) return;
+  timerBuzz = setTimeout(() => {
+    timerBuzz = null;
+    if (S.fase !== "aperta") return;
+    const giro = (inArrivo.b || {})[S.giro] || {}, dom = CFG.domande[S.qi];
+    const validi = Object.keys(giro).map(pid => ({pid, ...giro[pid]})).filter(x => {
+      const g = giocatori.get(x.pid); const c = parseInt(x.c, 10);
+      return g && !S.escluse.includes(g.team) && c >= 0 && c < dom.risposte.length;
+    }).sort((a, b) => (a.ts || 9e15) - (b.ts || 9e15));
+    if (!validi.length) return;
+    const w = validi[0], g = giocatori.get(w.pid);
+    S.buzz = {pid: w.pid, nick: g.nick, team: g.team};
     S.restoBuzzer = Math.max(0, S.scadenza - Date.now());
-    S.scelta = c; bip(880, .2);
-    valuta(c === dom.giusta);
-  }
+    S.scelta = parseInt(w.c, 10); bip(880, .2);
+    valuta(S.scelta === dom.giusta);
+  }, 350);
 }
-function statoPer(pid){
-  const g = giocatori.get(pid); const dom = CFG.domande[S.qi];
-  return { t: "stato", fase: S.fase, team: g ? g.team : null, nick: g ? g.nick : "",
-    n: S.qi + 1, tot: CFG.domande.length, nOpz: dom ? dom.risposte.length : 4,
-    escluso: g ? S.escluse.includes(g.team) : false,
-    buzz: S.buzz ? {nick: S.buzz.nick, team: S.buzz.team, io: S.buzz.pid === pid} : null,
-    scelta: S.scelta, esito: S.esito, giusta: (S.fase === "esito" && dom) ? dom.giusta : null,
-    resto: Math.max(0, S.scadenza - Date.now()), punti: S.punti };
+function controllaVivi(){
+  const ora = Date.now(); let cambia = false;
+  giocatori.forEach(g => { const vivo = ora - g.visto < 50000; if (vivo !== g.vivo) { g.vivo = vivo; cambia = true; } });
+  if (cambia) disegna();
 }
-function invia(pid){ const g = giocatori.get(pid); if (g && g.conn && g.conn.open) { try { g.conn.send(statoPer(pid)); } catch(e){} } }
-function inviaTutti(){ for (const pid of giocatori.keys()) invia(pid); }
+setInterval(controllaVivi, 5000);
 
 // ---------- regole ----------
+function nuovoGiro(){ S.nGiro++; S.giro = "g" + S.nGiro; clearTimeout(timerBuzz); timerBuzz = null; }
 function nuovaDomanda(i){
+  nuovoGiro(); S.tieni = false;
   S.qi = i; S.fase = "pronta"; S.escluse = []; S.buzz = null; S.scelta = null; S.esito = null; S.scadenza = 0;
   disegna(); inviaTutti();
 }
-function apriBuzzer(ms){
+function apriBuzzer(ms, tieni){
+  if (S.fase === "aperta") return;
+  if (S.fase !== "pronta") { nuovoGiro(); S.tieni = !!tieni; }
   S.fase = "aperta"; S.buzz = null; S.scelta = null;
   S.scadenza = Date.now() + (ms || CFG.secondi_buzzer * 1000);
   bip(520, .12, "sine"); disegna(); inviaTutti();
@@ -245,10 +274,10 @@ function valuta(ok){
   } else {
     if (t != null) { S.punti[t] += CFG.punti_sbagliata; if (!S.escluse.includes(t)) S.escluse.push(t); }
     S.esito = "sbagliata"; bip(180, .4);
-    const altre = [0,1,2,3].filter(x => !S.escluse.includes(x) && [...giocatori.values()].some(g => g.team === x));
+    const altre = [0,1,2,3].filter(x => !S.escluse.includes(x) && [...giocatori.values()].some(g => g.team === x && g.vivo));
     if (altre.length && S.restoBuzzer > 1500) {   // le altre squadre possono ancora prenotarsi
       S.fase = "esito"; disegna(); inviaTutti();
-      setTimeout(() => { if (S.fase === "esito" && S.esito === "sbagliata") apriBuzzer(S.restoBuzzer); }, 2200);
+      setTimeout(() => { if (S.fase === "esito" && S.esito === "sbagliata") apriBuzzer(S.restoBuzzer, true); }, 2200);
       return;
     }
     S.fase = "esito"; S.esito = "fine-sbagliata";
@@ -256,7 +285,7 @@ function valuta(ok){
   disegna(); inviaTutti();
 }
 function tick(){
-  if ((S.fase === "aperta" || S.fase === "risposta") && Date.now() >= S.scadenza) {
+  if ((S.fase === "aperta" || S.fase === "risposta") && Date.now() >= S.scadenza && !timerBuzz) {
     if (S.fase === "aperta") { S.esito = "tempo"; S.fase = "esito"; S.buzz = null; bip(240, .3); disegna(); inviaTutti(); }
     else { S.scelta = null; valuta(false); }
   }
@@ -298,7 +327,7 @@ function disegna(){
     if (S.escluse.includes(i) && S.fase !== "lobby") box.classList.add("esclusa");
     if (S.buzz && S.buzz.team === i && (S.fase === "risposta" || S.fase === "esito")) box.classList.add("turno");
     const row = el("div", "row"); row.append(el("span", "nome", sq.nome), el("span", "punti", S.punti[i]));
-    const membri = [...giocatori.values()].filter(g => g.team === i).map(g => g.nick + (g.conn ? "" : " (fuori)"));
+    const membri = [...giocatori.values()].filter(g => g.team === i).map(g => g.nick + (g.vivo ? "" : " (fuori)"));
     const adj = el("div", "adj");
     const meno = el("button", null, "−5"), piu = el("button", null, "+5");
     meno.onclick = () => { S.punti[i] -= 5; disegna(); inviaTutti(); };
@@ -360,7 +389,7 @@ function disegnaSquadre(){
     const membri = [...giocatori.values()].filter(g => g.team === i);
     const box = el("div", "team " + sq.cls);
     const row = el("div", "row"); row.append(el("span", "nome", sq.nome), el("span", "punti", membri.length));
-    const lista = el("div", "membri"); membri.forEach(g => lista.append(el("div", null, g.nick + (g.conn ? "" : " (fuori)"))));
+    const lista = el("div", "membri"); membri.forEach(g => lista.append(el("div", null, g.nick + (g.vivo ? "" : " (fuori)"))));
     if (!membri.length) lista.textContent = "nessuno";
     box.append(row, lista); v.append(box);
   });
@@ -394,7 +423,28 @@ document.addEventListener("keydown", e => {
 });
 
 disegna();
-avviaPeer();
+// ---------- avvio ----------
+function nuovaPartita(){
+  if (!confirm("Cancellare punteggi e giocatori e ricominciare da capo?")) return;
+  Rete.scrivi("DELETE", BASE, undefined, () => location.reload());
+}
+function avvia(){
+  if (!Rete.configurato) { $("qr").textContent = "Manca l'indirizzo del database: va scritto in config.js."; return; }
+  mostraQR();
+  // se la pagina è stata ricaricata a gioco in corso, riparte da dove era (giocatori e punti restano)
+  Rete.req("GET", BASE + "/stato", undefined, (err, d) => {
+    if (!err && d && d.S && d.S.fase) {
+      Object.assign(S, d.S, {buzz: d.S.buzz || null, scelta: d.S.scelta == null ? null : d.S.scelta, escluse: d.S.escluse || [], punti: d.S.punti || [0,0,0,0]});
+      if (S.fase === "aperta") { S.fase = "pronta"; }
+    }
+    disegna(); inviaTutti();
+    Rete.ascolta(BASE + "/in", riceviIn, 500, segnalaRete);
+  });
+}
+$("bNuova").onclick = nuovaPartita;
+$("bCancella").onclick = nuovaPartita;
+disegna();
+avvia();
 </script>
 </body>
 </html>
