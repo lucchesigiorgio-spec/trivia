@@ -171,17 +171,19 @@ input{font-family:inherit;font-size:22px;padding:12px 14px;border-radius:12px;bo
       x.appendChild(document.createTextNode(q.nome + " " + ((st.punti && st.punti[k]) || 0))); p.appendChild(x);
     });
 
-    if (st.giro !== giroCorrente) { giroCorrente = st.giro; inviato = false; if (st.fase === "pronta" || !st.tieni) scelta = null; }
+    if (st.giro !== giroCorrente) { giroCorrente = st.giro; inviato = false; scelta = null; rispInviata = false; }
+    var b = st.buzz, io = !!(b && b.pid === pid), mia = !!(b && b.team === team);
+    if (st.fase === "risposta" && io && avvioRisposta !== st.giro) { avvioRisposta = st.giro; fineRisposta = new Date().getTime() + (st.durata || 5) * 1000; vibra([100, 50, 100]); }
     var nOpz = st.nOpz || 4;
     if (ab.childNodes.length !== nOpz) {
       ab.innerHTML = "";
       for (i = 0; i < nOpz; i++) (function (k) {
         var x = document.createElement("button"); x.appendChild(document.createTextNode(L.charAt(k)));
-        x.onclick = function () { if (!x.disabled) { scelta = k; disegna(); } };
+        x.onclick = function () { if (!x.disabled) rispondi(k); };
         ab.appendChild(x);
       })(i);
     }
-    var puo = (st.fase === "pronta" || st.fase === "aperta") && !escluso() && !inviato;
+    var puo = st.fase === "risposta" && io && !rispInviata;
     var bs = ab.getElementsByTagName("button");
     for (i = 0; i < bs.length; i++) {
       bs[i].disabled = !puo; classe(bs[i], "scelta", i === scelta);
@@ -189,20 +191,29 @@ input{font-family:inherit;font-size:22px;padding:12px 14px;border-radius:12px;bo
       bs[i].style.color = i === scelta ? s.testo : "#2A2622";
     }
     classe(ab, "chiuso", !puo);
-    mostra(bz, true); mostra(ab, true); mostra(es, false);
-    bz.disabled = !(st.fase === "aperta" && puo && scelta !== null);
+    var miPrenoto = (st.fase === "pronta" || st.fase === "aperta") && !escluso();
+    mostra(bz, miPrenoto || (st.fase === "prenotato" && !io)); mostra(ab, io && (st.fase === "prenotato" || st.fase === "risposta")); mostra(es, false);
+    bz.disabled = !(st.fase === "aperta" && !escluso() && !inviato);
+    clearInterval(timerConto);
 
-    if (st.fase === "lobby") { info.innerHTML = "Collegato! Aspetta la prima domanda."; mostra(ab, false); }
-    else if (st.fase === "pronta") info.innerHTML = scelta === null ? "Leggi la domanda sulla LIM e scegli la lettera" : "Pronto: il buzzer si apre tra poco";
+    if (st.fase === "lobby") { info.innerHTML = "Collegato! Aspetta la prima domanda."; mostra(bz, false); }
+    else if (st.fase === "pronta") info.innerHTML = escluso() ? "La tua squadra ha già risposto: aspetta" : "Leggi la domanda sulla LIM: il buzzer si apre tra poco";
     else if (st.fase === "aperta") {
       if (escluso()) info.innerHTML = "La tua squadra ha già risposto: aspetta";
       else if (inviato) info.innerHTML = "Inviato…";
-      else info.innerHTML = scelta === null ? "Scegli una lettera, poi premi!" : "Premi!";
+      else info.innerHTML = "Premi il buzzer!";
+    } else if (st.fase === "prenotato" && b) {
+      if (io) { info.innerHTML = "Sei il primo! Al via del docente hai " + (st.durata || 5) + " secondi per scegliere"; }
+      else { mostra(bz, false); mostra(es, true); esito("Ha premuto per primo " + b.nick + " (" + SQUADRE[b.team].nome + ")", mia ? s.colore : "#FFFDF9", mia ? s.testo : "#2A2622"); info.innerHTML = ""; }
+    } else if (st.fase === "risposta" && b) {
+      if (io) {
+        if (rispInviata) info.innerHTML = "Risposta inviata!";
+        else { conto(); timerConto = setInterval(conto, 250); }
+      } else { mostra(bz, false); mostra(es, true); esito(b.nick + " sta rispondendo…", mia ? s.colore : "#FFFDF9", mia ? s.testo : "#2A2622"); info.innerHTML = ""; }
     } else if (st.fase === "esito") {
       mostra(bz, false); mostra(ab, false); mostra(es, true);
-      var b = st.buzz, mia = !!(b && b.team === team), io = !!(b && b.pid === pid);
       if (st.esito === "giusta" && b) { esito(io ? "Giusta! Punti alla tua squadra" : (mia ? "Giusta! Ha risposto " + b.nick : "Giusta per la squadra " + SQUADRE[b.team].nome), mia ? "#2F7D4F" : "#FFFDF9", mia ? "#fff" : "#2A2622"); if (mia && st.giro + "ok" !== vibrato) { vibrato = st.giro + "ok"; vibra([60, 40, 60]); } }
-      else if (st.esito === "sbagliata" && b) { esito(mia ? (io ? "Sbagliata…" : "Sbagliata, ha risposto " + b.nick) : "Sbagliata! Tieni pronta la lettera", mia ? "#B23A2E" : "#FFFDF9", mia ? "#fff" : "#2A2622"); }
+      else if (st.esito === "sbagliata" && b) { esito(mia ? (io ? "Sbagliata…" : "Sbagliata, ha risposto " + b.nick) : "Sbagliata! Preparati a premere", mia ? "#B23A2E" : "#FFFDF9", mia ? "#fff" : "#2A2622"); }
       else esito("Era la " + (st.giusta !== null && st.giusta !== undefined ? L.charAt(st.giusta) : ""), "#FFFDF9", "#2A2622");
       info.innerHTML = "Domanda " + st.n + " di " + st.tot;
     } else if (st.fase === "fine") {
@@ -210,7 +221,18 @@ input{font-family:inherit;font-size:22px;padding:12px 14px;border-radius:12px;bo
       esito("Fine! Guarda la classifica sulla LIM", "#FFFDF9", "#2A2622"); info.innerHTML = "";
     }
   }
-  var vibrato = "";
+  var vibrato = "", rispInviata = false, avvioRisposta = null, fineRisposta = 0, timerConto = null;
+  function conto() {
+    var r = Math.ceil((fineRisposta - new Date().getTime()) / 1000);
+    $("info").innerHTML = r > 0 ? "Scegli adesso! " + r + "…" : "Tempo scaduto";
+  }
+  function rispondi(k) {
+    if (!st || st.fase !== "risposta" || rispInviata) return;
+    var giro = st.giro; scelta = k; rispInviata = true; vibra(60); disegna();
+    Rete.scrivi("PUT", base() + "/in/r/" + giro + "/" + pid, { c: k }, function (err) {
+      if (err && st && st.giro === giro && st.fase === "risposta") { rispInviata = false; $("info").innerHTML = "Non è arrivata: tocca di nuovo la lettera!"; disegna(); }
+    }, 2);
+  }
 
   // buzzer: touchstart per la reattività (i vecchi iPhone non hanno i pointer events), click come riserva
   var premutoA = 0;
@@ -218,11 +240,11 @@ input{font-family:inherit;font-size:22px;padding:12px 14px;border-radius:12px;bo
     if (e && e.preventDefault) e.preventDefault();
     var ora = new Date().getTime(); if (ora - premutoA < 600) return; premutoA = ora;
     var bz = $("buzzer");
-    if (bz.disabled || scelta === null || !st || st.fase !== "aperta") return;
-    var giro = st.giro, c = scelta;
+    if (bz.disabled || !st || st.fase !== "aperta") return;
+    var giro = st.giro;
     inviato = true; vibra(80); classe(bz, "giu", true); setTimeout(function () { classe(bz, "giu", false); }, 120);
     disegna();
-    Rete.scrivi("PUT", base() + "/in/b/" + giro + "/" + pid, { c: c, t: team, ts: Rete.ORA }, function (err) {
+    Rete.scrivi("PUT", base() + "/in/b/" + giro + "/" + pid, { t: team, ts: Rete.ORA }, function (err) {
       if (err && st && st.giro === giro) { inviato = false; $("info").innerHTML = "Non è arrivato: premi di nuovo!"; disegna(); }
     }, 2);
     return false;

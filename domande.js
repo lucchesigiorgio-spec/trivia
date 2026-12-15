@@ -3,6 +3,7 @@
 window.TRIVIA = {
   titolo: "Trivia di ripasso · lezioni 1-5",
   secondi_buzzer: 20,      // tempo per premere il buzzer
+  secondi_risposta: 5,     // dopo il via del docente, tempo per scegliere la lettera
   punti_giusta: 10,
   punti_sbagliata: 0,      // es. -5 per togliere punti a chi sbaglia
   domande: [

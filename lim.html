@@ -53,6 +53,9 @@ button:disabled{opacity:.35;cursor:default}
 .banner .msg{flex:1;font-size:clamp(20px,2.2vw,34px);font-weight:700}
 .timer{font-family:"Bricolage Grotesque",sans-serif;font-weight:800;font-size:48px;min-width:2.2em;text-align:center}
 .timer.poco{color:var(--ko)}
+.banner.prima{flex-wrap:wrap}
+.banner .msg.primo{font-size:clamp(26px,2.8vw,44px);flex:1 1 60%;line-height:1.25}
+.banner .msg.primo .chip{padding:.05em .45em}
 .ctrl{display:flex;flex-wrap:wrap;gap:8px}
 .chip{display:inline-block;padding:.1em .55em;border-radius:10px;color:#fff;font-weight:800}
 .fine{flex:1;display:flex;flex-direction:column;justify-content:center;gap:16px}
@@ -99,7 +102,7 @@ button:disabled{opacity:.35;cursor:default}
         <h2>Inquadrate il QR con il telefono</h2>
         <p>Il QR non si legge? Aprite l'indirizzo scritto sotto il codice.</p>
         <p>Scrivete un nickname (non serve il nome vero) e scegliete la vostra squadra.</p>
-        <p>Sul telefono scegliete A, B, C o D e poi premete il buzzer: vale la risposta di chi preme per primo.</p>
+        <p>Premete il buzzer per prenotarvi: chi è primo, al via, ha pochi secondi per scegliere A, B, C o D.</p>
         <div class="ctrl" style="margin-top:22px" id="ctrlLobby"><button id="bInizia">Inizia il gioco</button></div>
       </div>
     </section>
@@ -196,7 +199,7 @@ function statoPubblico(){
   const dom = CFG.domande[S.qi];
   return { fase: S.fase, giro: S.giro, tieni: S.tieni, n: S.qi + 1, tot: CFG.domande.length, nOpz: dom ? dom.risposte.length : 4,
     escluse: S.escluse.join(","), buzz: S.buzz, scelta: S.scelta, esito: S.esito,
-    giusta: (S.fase === "esito" && dom && S.esito !== "sbagliata") ? dom.giusta : null, punti: S.punti, S: S };
+    giusta: (S.fase === "esito" && dom && S.esito !== "sbagliata") ? dom.giusta : null, punti: S.punti, durata: CFG.secondi_risposta || 5, S: S };
 }
 function inviaTutti(){
   if (inVolo) { daRiscrivere = true; return; }
@@ -223,7 +226,7 @@ function riceviIn(d){
   });
   for (const pid of [...giocatori.keys()]) if (!g[pid]) giocatori.delete(pid);
   if (nuovi) bip(660, .08, "sine");
-  controllaBuzz();
+  controllaBuzz(); controllaRisposta();
   disegna();
 }
 // chi ha premuto per primo: si aspetta un attimo dopo il primo buzz e vince l'orario del server più basso
@@ -235,16 +238,29 @@ function controllaBuzz(){
     if (S.fase !== "aperta") return;
     const giro = (inArrivo.b || {})[S.giro] || {}, dom = CFG.domande[S.qi];
     const validi = Object.keys(giro).map(pid => ({pid, ...giro[pid]})).filter(x => {
-      const g = giocatori.get(x.pid); const c = parseInt(x.c, 10);
-      return g && !S.escluse.includes(g.team) && c >= 0 && c < dom.risposte.length;
+      const g = giocatori.get(x.pid);
+      return g && !S.escluse.includes(g.team);
     }).sort((a, b) => (a.ts || 9e15) - (b.ts || 9e15));
     if (!validi.length) return;
     const w = validi[0], g = giocatori.get(w.pid);
     S.buzz = {pid: w.pid, nick: g.nick, team: g.team};
     S.restoBuzzer = Math.max(0, S.scadenza - Date.now());
-    S.scelta = parseInt(w.c, 10); bip(880, .2);
-    valuta(S.scelta === dom.giusta);
+    S.scelta = null; S.fase = "prenotato"; bip(880, .25); bip(1320, .15, "sine");
+    disegna(); inviaTutti();
   }, 350);
+}
+// il docente dà il via: chi ha buzzato ha pochi secondi per scegliere la lettera sul telefono
+function avviaRisposta(){
+  if (S.fase !== "prenotato" || !S.buzz) return;
+  S.fase = "risposta"; S.scadenza = Date.now() + (CFG.secondi_risposta || 5) * 1000;
+  bip(520, .12, "sine"); disegna(); inviaTutti();
+}
+function controllaRisposta(){
+  if (S.fase !== "risposta" || !S.buzz) return;
+  const r = ((inArrivo.r || {})[S.giro] || {})[S.buzz.pid]; if (!r) return;
+  const c = parseInt(r.c, 10), dom = CFG.domande[S.qi];
+  if (!(c >= 0 && c < dom.risposte.length)) return;
+  S.scelta = c; valuta(c === dom.giusta);
 }
 function controllaVivi(){
   const ora = Date.now(); let cambia = false;
@@ -288,7 +304,7 @@ function valuta(ok){
 function tick(){
   if ((S.fase === "aperta" || S.fase === "risposta") && Date.now() >= S.scadenza && !timerBuzz) {
     if (S.fase === "aperta") { S.esito = "tempo"; S.fase = "esito"; S.buzz = null; bip(240, .3); disegna(); inviaTutti(); }
-    else { S.scelta = null; valuta(false); }
+    else { S.scelta = null; S.esito = null; valuta(false); }
   }
   aggiornaTimer();
 }
@@ -326,7 +342,7 @@ function disegna(){
   SQUADRE.forEach((sq, i) => {
     const box = el("div", "team " + sq.cls);
     if (S.escluse.includes(i) && S.fase !== "lobby") box.classList.add("esclusa");
-    if (S.buzz && S.buzz.team === i && (S.fase === "risposta" || S.fase === "esito")) box.classList.add("turno");
+    if (S.buzz && S.buzz.team === i && (S.fase === "risposta" || S.fase === "prenotato" || S.fase === "esito")) box.classList.add("turno");
     const row = el("div", "row"); row.append(el("span", "nome", sq.nome), el("span", "punti", S.punti[i]));
     const membri = [...giocatori.values()].filter(g => g.team === i).map(g => g.nick + (g.vivo ? "" : " (fuori)"));
     const adj = el("div", "adj");
@@ -337,7 +353,7 @@ function disegna(){
     box.append(row, el("div", "membri", membri.length ? membri.join(" · ") : "nessuno"), adj);
     side.append(box);
   });
-  side.append(el("div", "aiuto", "Tasti: spazio = avanti · ← → = domanda precedente o successiva · R = mostra la risposta · ±5 per correggere i punti"));
+  side.append(el("div", "aiuto", "Tasti: spazio = avanti (apri buzzer, avvia i secondi, prossima) · G / S = giusta o sbagliata · ← → = domanda precedente o successiva · R = mostra la risposta · ±5 per correggere i punti"));
 
   disegnaFine();
   if (S.fase === "fine") return;
@@ -355,7 +371,7 @@ function disegna(){
     opz.append(d);
   });
 
-  const msg = $("msg"); msg.textContent = "";
+  const msg = $("msg"); msg.textContent = ""; msg.classList.remove("primo"); msg.parentNode.classList.toggle("prima", S.fase === "prenotato" || S.fase === "risposta");
   const ctrl = $("ctrl"); ctrl.textContent = "";
   const btn = (t, f, sec) => { const b = el("button", sec ? "sec" : null, t); b.onclick = f; ctrl.append(b); return b; };
   if (S.fase === "pronta") {
@@ -365,12 +381,19 @@ function disegna(){
   } else if (S.fase === "aperta") {
     msg.textContent = S.escluse.length ? "Buzzer aperto per le altre squadre!" : "Buzzer aperto: premete!";
     btn("Chiudi e mostra la risposta", rivela, true);
+  } else if (S.fase === "prenotato") {
+    msg.classList.add("primo");
+    msg.append("🔔 ", chip(S.buzz.team, S.buzz.nick), " ha premuto per primo · squadra " + SQUADRE[S.buzz.team].nome);
+    btn("Avvia " + (CFG.secondi_risposta || 5) + " secondi", avviaRisposta);
+    btn("Giusta", () => valuta(true), true);
+    btn("Sbagliata", () => valuta(false), true);
   } else if (S.fase === "risposta") {
-    msg.append("Ha premuto ", chip(S.buzz.team, S.buzz.nick), " · squadra " + SQUADRE[S.buzz.team].nome + ": sceglie dal telefono");
-    btn("Giusta", () => { S.scelta = S.scelta ?? dom.giusta; valuta(true); });
+    msg.classList.add("primo");
+    msg.append(chip(S.buzz.team, S.buzz.nick), " sceglie la risposta sul telefono…");
+    btn("Giusta", () => valuta(true), true);
     btn("Sbagliata", () => valuta(false), true);
   } else if (S.fase === "esito") {
-    if (S.esito === "giusta") msg.append(chip(S.buzz.team, S.buzz.nick), " risponde " + (S.scelta != null ? L[S.scelta] : "") + ": giusta! +" + CFG.punti_giusta + " alla squadra " + SQUADRE[S.buzz.team].nome);
+    if (S.esito === "giusta") msg.append(chip(S.buzz.team, S.buzz.nick), (S.scelta != null ? " risponde " + L[S.scelta] : "") + ": giusta! +" + CFG.punti_giusta + " alla squadra " + SQUADRE[S.buzz.team].nome);
     else if (S.esito === "sbagliata") msg.append(chip(S.buzz.team, S.buzz.nick), (S.scelta != null ? " risponde " + L[S.scelta] : " non risponde") + ": sbagliata. Tocca alle altre squadre…");
     else if (S.esito === "rivelata") msg.textContent = "La risposta giusta è la " + L[dom.giusta] + ".";
     else if (S.esito === "fine-sbagliata") msg.textContent = "Nessuna risposta giusta. Era la " + L[dom.giusta] + ".";
@@ -380,6 +403,8 @@ function disegna(){
       btn("Classifica", () => { S.fase = "fine"; disegna(); inviaTutti(); }, S.qi + 1 < CFG.domande.length);
     }
   }
+  // il docente può sempre passare alla domanda successiva
+  if ((S.fase !== "esito" || S.esito === "sbagliata") && S.qi + 1 < CFG.domande.length) btn("Domanda successiva ▶", () => vai(S.qi + 1), true);
   aggiornaTimer();
 }
 function rivela(){ if (S.fase !== "pronta" && S.fase !== "aperta") return; S.esito = "rivelata"; S.fase = "esito"; S.buzz = null; vista = null; bip(700, .2, "sine"); disegna(); inviaTutti(); }
@@ -417,8 +442,8 @@ document.addEventListener("keydown", e => {
   const k = e.key.toLowerCase();
   if (k === " ") { e.preventDefault(); const b = $("ctrl").querySelector("button:not(.sec)") || (S.fase === "lobby" ? $("bInizia") : null); if (b) b.click(); }
   else if (k === "r") rivela();
-  else if (k === "g" && S.fase === "risposta") valuta(true);
-  else if (k === "s" && S.fase === "risposta") valuta(false);
+  else if (k === "g" && (S.fase === "risposta" || S.fase === "prenotato")) valuta(true);
+  else if (k === "s" && (S.fase === "risposta" || S.fase === "prenotato")) valuta(false);
   else if (k === "arrowright" && S.fase !== "lobby") vai(S.qi + 1);
   else if (k === "arrowleft" && S.fase !== "lobby") vai(S.qi - 1);
 });
@@ -438,7 +463,7 @@ function avvia(){
   Rete.req("GET", BASE + "/stato", undefined, (err, d) => {
     if (!err && d && d.S && d.S.fase) {
       Object.assign(S, d.S, {buzz: d.S.buzz || null, scelta: d.S.scelta == null ? null : d.S.scelta, escluse: d.S.escluse || [], punti: d.S.punti || [0,0,0,0]});
-      if (S.fase === "aperta") { S.fase = "pronta"; }
+      if (S.fase === "aperta" || S.fase === "risposta") { S.fase = S.buzz ? "prenotato" : "pronta"; }
     }
     disegna(); inviaTutti();
     Rete.ascolta(BASE + "/in", riceviIn, 500, segnalaRete);
