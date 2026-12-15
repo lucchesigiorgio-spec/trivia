@@ -179,7 +179,8 @@ let inArrivo = {g: {}, b: {}}, timerBuzz = null, statoRete = "";
 
 function urlGioco(){
   const u = new URL("gioca.html", location.href);
-  u.search = "?s=" + encodeURIComponent(STANZA) + (Rete.parametro("db") ? "&db=" + encodeURIComponent(Rete.parametro("db")) : "");
+  const db = Rete.base();
+  u.search = "?s=" + encodeURIComponent(STANZA) + (db !== Rete.primo ? "&db=" + encodeURIComponent(db) : "");
   return u.href;
 }
 function mostraQR(){
@@ -430,6 +431,8 @@ function nuovaPartita(){
 }
 function avvia(){
   if (!Rete.configurato) { $("qr").textContent = "Manca l'indirizzo del database: va scritto in config.js."; return; }
+  Rete.scegli(db => {
+  if (!db) { $("qr").textContent = "Il database non risponde: controlla internet e ricarica la pagina."; return; }
   mostraQR();
   // se la pagina è stata ricaricata a gioco in corso, riparte da dove era (giocatori e punti restano)
   Rete.req("GET", BASE + "/stato", undefined, (err, d) => {
@@ -439,6 +442,7 @@ function avvia(){
     }
     disegna(); inviaTutti();
     Rete.ascolta(BASE + "/in", riceviIn, 500, segnalaRete);
+  });
   });
 }
 $("bNuova").onclick = nuovaPartita;

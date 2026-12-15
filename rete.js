@@ -9,7 +9,8 @@ var Rete = (function () {
     return m ? decodeURIComponent(m[1].replace(/\+/g, " ")) : "";
   }
 
-  var BASE = (parametro("db") || window.TRIVIA_DB || "").replace(/\/+$/, "");
+  var ELENCO = window.TRIVIA_DB ? [].concat(window.TRIVIA_DB) : [];
+  var BASE = (parametro("db") || ELENCO[0] || "").replace(/\/+$/, "");
 
   function url(path) { return BASE + "/" + path + ".json"; }
 
@@ -122,6 +123,17 @@ var Rete = (function () {
     };
   }
 
-  return { base: BASE, configurato: !!BASE, parametro: parametro, req: req, scrivi: scrivi, ascolta: ascolta,
+  // solo LIM: trova il primo indirizzo del database che risponde
+  function scegli(cb) {
+    if (parametro("db") || ELENCO.length < 2) { cb(BASE); return; }
+    var i = 0;
+    (function prova() {
+      if (i >= ELENCO.length) { BASE = ELENCO[0]; cb(null); return; }
+      BASE = ELENCO[i].replace(/\/+$/, "");
+      req("GET", "stanze/prova-collegamento", undefined, function (err) { if (!err) cb(BASE); else { i++; prova(); } }, 6000);
+    })();
+  }
+
+  return { base: function () { return BASE; }, scegli: scegli, primo: (ELENCO[0] || "").replace(/\/+$/, ""), configurato: !!BASE, parametro: parametro, req: req, scrivi: scrivi, ascolta: ascolta,
     ORA: { ".sv": "timestamp" } };
 })();
